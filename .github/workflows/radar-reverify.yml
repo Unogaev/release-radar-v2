@@ -18,11 +18,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Scheduled Actions can be delayed or dropped. Running collection here as
+      # well gives the radar a second independent chance to complete a sweep.
+      - name: Trigger /api/cron/collect fallback
+        run: |
+          code=$(curl -s -o /tmp/collect.json -w "%{http_code}" --max-time 100 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            https://alertyy.com/api/cron/collect)
+          echo "collect fallback HTTP $code"
+          head -c 1500 /tmp/collect.json; echo
+          test "$code" = "200"
+
       - name: Trigger /api/cron/reverify
         run: |
           code=$(curl -s -o /tmp/reverify.json -w "%{http_code}" --max-time 100 \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://release-radar-v2.vercel.app/api/cron/reverify)
+            https://alertyy.com/api/cron/reverify)
           echo "reverify HTTP $code"
           cat /tmp/reverify.json; echo
           test "$code" = "200"
