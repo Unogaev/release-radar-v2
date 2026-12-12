@@ -21,7 +21,7 @@ jobs:
         run: |
           code=$(curl -s -o /tmp/collect.json -w "%{http_code}" --max-time 100 \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://release-radar-v2.vercel.app/api/cron/collect)
+            https://alertyy.com/api/cron/collect)
           echo "collect HTTP $code"
           cat /tmp/collect.json; echo
           test "$code" = "200"
@@ -30,7 +30,7 @@ jobs:
         run: |
           code=$(curl -s -o /tmp/mowalola.json -w "%{http_code}" --max-time 100 \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            https://release-radar-v2.vercel.app/api/cron/mowalola)
+            https://alertyy.com/api/cron/mowalola)
           echo "mowalola HTTP $code"
           head -c 1500 /tmp/mowalola.json; echo
           test "$code" = "200"
