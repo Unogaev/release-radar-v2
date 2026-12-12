@@ -98,6 +98,21 @@ export const VERIFIED_RELEASES = [
     sourceTimezone: "America/New_York",
     sourceNote: "Первый складной iPhone от Apple: запуск — пятница, 23 октября 2026 (первые доставки и продажи в магазинах), цена от $1 999 за 256 ГБ (512 ГБ — $2 199, 1 ТБ — $2 599, 2 ТБ — $3 199), цвета Star White / Night Sky. Предзаказы открылись 16 октября и распроданы за минуты; оценки доставки сдвинулись на середину/конец ноября; сотрудники розницы предупредили, что в день запуска, вероятно, не будет устройств в свободной продаже; поставки ограничены производством шарнира. Проверено 21.10.2026 по MacRumors, 9to5Mac, Hypebeast; страница apple.com/iphone-duo подтверждает доступность с 23 октября.",
   },
+  {
+    brand: "Samsung × Google × Gentle Monster",
+    model: "Intelligent Eyewear GGS001 01",
+    sku: "GGS001 01",
+    category: "tech",
+    retailer: "Gentle Monster US",
+    url: "https://www.gentlemonster.com/us/en/item/S11005572/ggs00101",
+    retailUsd: 449,
+    // The official sources publish the release date, but not an opening hour.
+    startsAtUtc: "2026-12-10T05:00:00.000Z",
+    sourceTimezone: "America/New_York",
+    timePrecision: "date_only",
+    postLaunchStatus: "CLIENT_FIRST",
+    sourceNote: "Samsung and Google official announcements: first-generation Intelligent Eyewear with Gemini, engineered by Samsung and designed with Gentle Monster. U.S. general availability began December 10, 2026. Gentle Monster GGS001 01 retails for $449; the official page reports overwhelming demand and later shipment windows. Asking prices are not treated as completed sales, so buy only against a client until resale evidence exists.",
+  },
 ] as const;
 
 export async function syncVerifiedReleases(now = new Date()): Promise<void> {
@@ -138,7 +153,8 @@ export async function syncVerifiedReleases(now = new Date()): Promise<void> {
     const event = await prisma.releaseEvent.findFirst({ where: { productVariantId: variant.id } });
     if (!event) await prisma.releaseEvent.create({ data: {
       productVariantId: variant.id, startAtUtc: start,
-      sourceTimezone: release.sourceTimezone, timePrecision: "exact",
+      sourceTimezone: release.sourceTimezone,
+      timePrecision: "timePrecision" in release ? release.timePrecision : "exact",
     } });
 
     const evidence = await prisma.evidence.findFirst({
@@ -156,7 +172,8 @@ export async function syncVerifiedReleases(now = new Date()): Promise<void> {
     if (!check) await prisma.availabilityCheck.create({ data: {
       productVariantId: variant.id, sourceId: source.id, url: release.url,
       sellerOfRecord: release.retailer, priceUsd: release.retailUsd, currency: "USD",
-      visibleUiStatus: "Scheduled — checkout unverified", ctaState: "disabled",
+      visibleUiStatus: now < start ? "Scheduled — checkout unverified" : "On sale — stock and checkout require verification",
+      ctaState: now < start ? "disabled" : "unknown",
       variantAvailable: null, shippingState: "unknown", pickupState: "unknown",
       cartState: "unknown", checkoutState: "unknown", zip: "33160", sessionRegion: "US-FL",
     } });
@@ -170,7 +187,11 @@ export async function syncVerifiedReleases(now = new Date()): Promise<void> {
     const previous = await prisma.decision.findFirst({
       where: { productVariantId: variant.id }, orderBy: { createdAt: "desc" },
     });
-    const desiredStatus = now < start ? "PREPARE" : "WATCH";
+    const desiredStatus = now < start
+      ? "PREPARE"
+      : "postLaunchStatus" in release
+        ? release.postLaunchStatus
+        : "WATCH";
     const mayReplace = !previous || (
       previous.status !== desiredStatus && (
         previous.ruleVersion === "verified-release-1" ||
@@ -186,7 +207,7 @@ export async function syncVerifiedReleases(now = new Date()): Promise<void> {
         blockedReasons: ["checkout_unverified", "completed_sales_unverified"],
         evidenceConfidence: 85,
       } });
-      if (!previous && desiredStatus === "PREPARE") {
+      if (!previous && ["PREPARE", "CLIENT_FIRST"].includes(desiredStatus)) {
         await createFirstDetectionAlert({
           decisionId: decision.id, productVariantId: variant.id,
           brand: release.brand, model: release.model, sku: release.sku, status: desiredStatus,
