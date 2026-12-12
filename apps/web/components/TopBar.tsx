@@ -4,20 +4,22 @@ import { useEffect, useState } from "react";
 import { Search, Bell, RefreshCw, Languages } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 
-interface CollectorStats {
-  total: number;
-  active: number;
-  lastCheckedAt: string | null;
+interface RadarHealth {
+  ok: boolean;
+  stale: boolean;
+  lastScanAt: string | null;
+  sourcesTotal?: number;
+  sourcesChecked2h?: number;
 }
 
 export function TopBar() {
   const pathname = usePathname();
-  const [stats, setStats] = useState<CollectorStats | null>(null);
-  const [scanning, setScanning] = useState(false);
+  const [stats, setStats] = useState<RadarHealth | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const { lang, setLang, market, setMarket, marketMeta, t } = useLanguage();
 
   useEffect(() => {
-    fetch("/api/stats/collectors")
+    fetch("/api/health/radar", { cache: "no-store" })
       .then((r) => r.json())
       .then(setStats)
       .catch(() => setStats(null));
@@ -25,8 +27,14 @@ export function TopBar() {
 
   if (pathname === "/login") return null;
 
-  const health: "LIVE" | "DEGRADED" | "OFFLINE" =
-    !stats || stats.total === 0 ? "OFFLINE" : stats.active === stats.total ? "LIVE" : "DEGRADED";
+  const ageMs = stats?.lastScanAt ? Date.now() - new Date(stats.lastScanAt).getTime() : Number.POSITIVE_INFINITY;
+  const health: "LIVE" | "DEGRADED" | "OFFLINE" = !stats?.lastScanAt
+    ? "OFFLINE"
+    : stats.ok && !stats.stale
+      ? "LIVE"
+      : ageMs <= 6 * 60 * 60_000
+        ? "DEGRADED"
+        : "OFFLINE";
 
   const healthColor =
     health === "LIVE"
@@ -35,14 +43,13 @@ export function TopBar() {
       ? "text-amber-400 bg-amber-500/10 border-amber-500/30"
       : "text-zinc-500 bg-zinc-700/10 border-zinc-600/30";
 
-  async function runScan() {
-    setScanning(true);
+  async function refreshHealth() {
+    setRefreshing(true);
     try {
-      await fetch("/api/cron/collect");
-      const r = await fetch("/api/stats/collectors");
+      const r = await fetch("/api/health/radar", { cache: "no-store" });
       setStats(await r.json());
     } finally {
-      setScanning(false);
+      setRefreshing(false);
     }
   }
 
@@ -65,20 +72,21 @@ export function TopBar() {
           {health}
         </span>
         <span className="hidden lg:inline text-[11px] text-rr-muted tabular-nums">
-          {stats?.lastCheckedAt
-            ? `${t("scan_at")}${new Date(stats.lastCheckedAt).toLocaleString(
+          {stats?.lastScanAt
+            ? `${t("scan_at")}${new Date(stats.lastScanAt).toLocaleString(
                 lang === "ar" ? "ar-AE" : lang === "ru" ? "ru-RU" : "en-US",
                 { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: marketMeta.timeZone }
               )}`
             : t("scan_never")}
         </span>
         <button
-          onClick={runScan}
-          disabled={scanning}
+          onClick={refreshHealth}
+          disabled={refreshing}
+          title={t("refresh_status")}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rr-frame text-rr-text text-xs font-medium hover:border-rr-accent/40 hover:text-rr-accent transition-colors disabled:opacity-50"
         >
-          <RefreshCw size={13} className={scanning ? "animate-spin" : ""} />
-          {t("run_scan")}
+          <RefreshCw size={13} className={refreshing ? "animate-spin" : ""} />
+          {t("refresh_status")}
         </button>
         <button className="p-2 rounded-lg border border-rr-frame text-rr-text-dim hover:text-rr-text transition-colors">
           <Bell size={15} />
