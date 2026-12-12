@@ -8,6 +8,14 @@ name: radar-collect (hourly, free tier)
 # variables → Actions → New repository secret).
 
 on:
+  # A deploy that changes collector logic or curated releases should refresh
+  # production immediately instead of waiting for a delayed scheduled run.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/radar-collect.yml"
+      - "apps/web/app/api/cron/**"
+      - "apps/web/lib/radar/**"
   schedule:
     - cron: "7,37 * * * *" # twice per hour at :07 and :37 UTC
   workflow_dispatch: {} # manual runs from the Actions tab
