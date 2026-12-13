@@ -10,7 +10,7 @@ on:
         description: "Window in days"
         default: "7"
   push:
-    branches: [main]
+    branches: [main, feat/trends]
     paths:
       - ".github/workflows/radar-trends.yml"
       - "apps/web/lib/radar/trends.ts"
@@ -26,9 +26,11 @@ jobs:
       - name: Fetch /api/cron/trends
         run: |
           days="${{ github.event.inputs.days || '7' }}"
+          host="alertyy.com"
+          if [ "${{ github.ref_name }}" != "main" ]; then host="release-radar-v2-git-feat-trends-unogaevs-projects.vercel.app"; fi
           code=$(curl -s -o /tmp/trends.json -w "%{http_code}" --max-time 60 \
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-            "https://alertyy.com/api/cron/trends?days=${days}")
+            "https://${host}/api/cron/trends?days=${days}")
           echo "trends HTTP $code"
-          cat /tmp/trends.json; echo
+          head -c 60000 /tmp/trends.json; echo
           test "$code" = "200"
