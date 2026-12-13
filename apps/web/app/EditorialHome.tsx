@@ -50,9 +50,9 @@ function TrendsSection({ trends, ru }: { trends: Trend[]; ru: boolean }) {
         <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
           {ru ? "О чём пишут знатоки" : "What the experts are writing about"}
         </h2>
-        <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
-          {ru ? "7 дней · независимые издания" : "7 days · independent outlets"}
-        </div>
+        <Link href="/edition" className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#1a1a1a] pb-2 border-b border-[#1a1a1a] whitespace-nowrap">
+          {ru ? "Утренний выпуск →" : "Morning Edition →"}
+        </Link>
       </div>
       <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
         {ru
@@ -199,7 +199,9 @@ export function EditorialHome({
           </div>
           <div className="border-t border-[#e5e7eb] py-2 flex items-center justify-between font-rr-mono text-[10px] uppercase tracking-[0.18em] text-[#6b7280]">
             <span>{today}</span>
-            <span>{t("ed_edition")}</span>
+            <Link href="/edition" className="hover:text-[#1a1a1a] underline decoration-[#d1d5db] underline-offset-4">
+              {t("ed_edition")} →
+            </Link>
           </div>
         </div>
       </header>
