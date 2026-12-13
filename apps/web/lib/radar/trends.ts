@@ -48,7 +48,11 @@ const STOP = new Set(
     "deal deals sale sales off black friday cyber monday gift gifts guide holiday christmas update updates report " +
     "you your our we they he she his her their all every any some not no vs via get gets got make makes made " +
     "will can could should would may might has have had do does did one two three ref reference model models " +
-    "limited exclusive special anniversary version series latest next big small huge rare"
+    "limited exclusive special anniversary version series latest next big small huge rare " +
+    "but theres there than less like looks look bringing back brings bring after before still again also only " +
+    "heres whats thats its whos day days years spring summer fall autumn winter season ultimate might just could " +
+    "le la les de du des un une pour avec sur dans et en au aux est son sa ses plus très tres nouveau nouvelle " +
+    "cost much many way ways need needs want wants thing things people using use used plans plan wall build"
   ).split(/\s+/),
 );
 
@@ -88,12 +92,12 @@ function containsSeq(hay: string[], needle: string[]): boolean {
 function sharedLabel(phrase: string, titles: string[]): string {
   const lists = titles.map(tokens);
   const base = lists[0];
-  const [a, b] = phrase.split(" ");
-  let best = [a, b];
-  for (let i = 0; i < base.length - 1; i++) {
-    if (base[i] !== a || base[i + 1] !== b) continue;
+  const needle = phrase.split(" ");
+  let best = needle;
+  for (let i = 0; i + needle.length <= base.length; i++) {
+    if (!needle.every((w, j) => base[i + j] === w)) continue;
     for (let start = i; start >= 0; start--) {
-      for (let end = i + 2; end <= base.length; end++) {
+      for (let end = i + needle.length; end <= base.length; end++) {
         const seq = base.slice(start, end);
         if (seq.length <= best.length) continue;
         if (lists.every((l) => containsSeq(l, seq))) best = seq;
@@ -105,22 +109,40 @@ function sharedLabel(phrase: string, titles: string[]): string {
   return best.join(" ");
 }
 
-/** Adjacent pairs of meaningful words: "jordan 4", "rtx 5090", "royal oak". */
+/**
+ * Runs of 2–4 meaningful words: "jordan 4", "rtx 5090", "royal oak",
+ * "air jordan 1 low". Longer runs are more specific and win clustering.
+ */
 function phrases(title: string): Set<string> {
   const t = tokens(title);
   const out = new Set<string>();
+  const ok = (w: string) => !STOP.has(w) && (w.length >= 2 || /\d/.test(w));
   for (let i = 0; i < t.length - 1; i++) {
-    const a = t[i];
-    const b = t[i + 1];
-    if (STOP.has(a) || STOP.has(b)) continue;
-    if (a.length < 2 && !/\d/.test(a)) continue;
-    if (/^\d+$/.test(a) && /^\d+$/.test(b)) continue; // "2026 12"
-    const p = `${a} ${b}`;
-    if (BORING_PAIRS.has(p)) continue;
-    out.add(p);
+    if (!ok(t[i])) continue;
+    for (let n = 2; n <= 4 && i + n <= t.length; n++) {
+      const run = t.slice(i, i + n);
+      if (!ok(run[run.length - 1]) || run.some((w) => STOP.has(w) && w !== "&")) break;
+      if (run.every((w) => /^\d+$/.test(w))) continue; // "2026 12"
+      if (!run.some((w) => /[a-z\p{L}]{3,}/u.test(w))) continue; // needs a real word
+      const p = run.join(" ");
+      if (BORING_PAIRS.has(p)) continue;
+      out.add(p);
+    }
   }
   return out;
 }
+
+// Categories that talk about the same kind of thing. A trend must be carried
+// by 2+ publishers inside one family, so "bringing back" across a car blog and
+// a tech blog does not count.
+const FAMILY: Record<string, string> = {
+  sneakers: "kicks", streetwear: "kicks",
+  watches: "watches", luxury: "luxury", jewelry: "luxury", "chrome-hearts": "luxury", vintage: "luxury",
+  technology: "tech", tech: "tech", gpu: "tech", cameras: "tech", gaming: "tech",
+  lego: "collect", collectibles: "collect", sports: "collect",
+  fragrance: "fragrance", cars: "cars",
+};
+const familyOf = (c: string) => FAMILY[c] ?? c;
 
 function imageFromRaw(raw: string | null): string | null {
   const m = /\[rr:image=([^\]]+)\]/.exec(raw ?? "");
@@ -184,6 +206,8 @@ export async function computeTrends(
   const rows: Row[] = [];
   const seenTitle = new Set<string>();
   for (const s of signals) {
+    // Deal feeds measure discounts, not expert interest.
+    if (s.source.category === "clearance") continue;
     const title = clean(s.rawText ?? "");
     if (title.length < 8) continue;
     const dedupe = `${s.source.id}::${title.toLowerCase()}`;
@@ -204,35 +228,46 @@ export async function computeTrends(
     });
   }
 
-  // How many independent publishers use each phrase.
-  const publishersByPhrase = new Map<string, Set<string>>();
+  // Independent publishers per phrase, counted inside each category family.
+  const pubsByPhraseFamily = new Map<string, Set<string>>();
   for (const r of rows) {
+    const fam = familyOf(r.category);
     for (const p of r.phrases) {
-      let set = publishersByPhrase.get(p);
-      if (!set) publishersByPhrase.set(p, (set = new Set()));
+      const k = `${fam}|${p}`;
+      let set = pubsByPhraseFamily.get(k);
+      if (!set) pubsByPhraseFamily.set(k, (set = new Set()));
       set.add(r.sourceKey);
     }
   }
 
-  // Greedy clustering: strongest phrase first, each headline used once.
-  const candidates = Array.from(publishersByPhrase.entries())
+  // Most specific wording first (longer runs), then breadth of coverage.
+  const candidates = Array.from(pubsByPhraseFamily.entries())
     .filter(([, pubs]) => pubs.size >= minSources)
-    .sort((a, b) => b[1].size - a[1].size || b[0].length - a[0].length);
+    .map(([k, pubs]) => {
+      const [fam, phrase] = k.split("|");
+      return { fam, phrase, n: phrase.split(" ").length, pubs: pubs.size };
+    })
+    .sort((a, b) => b.n - a.n || b.pubs - a.pubs);
 
   const used = new Set<Row>();
   const now = Date.now();
   const trends: Trend[] = [];
 
-  for (const [phrase] of candidates) {
-    const members = rows.filter((r) => !used.has(r) && r.phrases.has(phrase));
+  for (const { fam, phrase } of candidates) {
+    const members = rows.filter((r) => !used.has(r) && familyOf(r.category) === fam && r.phrases.has(phrase));
     const pubs = new Map<string, Row>();
     for (const m of members) if (!pubs.has(m.sourceKey)) pubs.set(m.sourceKey, m);
     if (pubs.size < minSources) continue;
-    members.forEach((m) => used.add(m));
 
     // Label = the longest wording all publishers share around the phrase
     // ("rolex daytona" -> "Rolex Daytona Le Mans").
     const label = sharedLabel(phrase, Array.from(pubs.values()).map((m) => m.title));
+
+    // A bare brand line ("Air Jordan", "Mercedes AMG") covering many unrelated
+    // stories is an umbrella, not a trend. Leave those headlines for more
+    // specific topics.
+    if (label.split(" ").length <= 2 && members.length > pubs.size * 2 + 1) continue;
+    members.forEach((m) => used.add(m));
 
     const latest = members.reduce((a, b) => (a.observedAt > b.observedAt ? a : b));
     const ageHours = (now - latest.observedAt.getTime()) / 3600_000;

@@ -72,7 +72,7 @@ function TrendsSection({ trends, ru }: { trends: Trend[]; ru: boolean }) {
                 )}
               </div>
               <div className="min-w-0">
-                <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#2e5b3e]">
+                <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
                   {cat ? (ru ? cat.ru : cat.en) : tr.category} · {agoLabel(tr.latestAt, ru)}
                 </div>
                 <h3 className="font-rr-editorial text-xl md:text-[24px] font-semibold leading-tight mt-1">
@@ -184,7 +184,7 @@ export function EditorialHome({
               </Link>
             </nav>
             <div className="flex items-center gap-2 font-rr-mono text-[11px] uppercase tracking-[0.18em]">
-              <span className="inline-block w-2 h-2 rounded-full bg-[#2e5b3e] animate-pulse" />
+              <span className="inline-block w-2 h-2 rounded-full bg-[#1a1a1a] animate-pulse" />
               {t("ed_masthead_market")}
             </div>
           </div>
@@ -236,7 +236,7 @@ export function EditorialHome({
               />
               <button
                 onClick={ask}
-                className="shrink-0 font-rr-mono text-[11px] uppercase tracking-[0.2em] text-[#2e5b3e] hover:text-[#1a1a1a]"
+                className="shrink-0 font-rr-mono text-[11px] uppercase tracking-[0.2em] text-[#6b7280] hover:text-[#1a1a1a]"
               >
                 {t("ed_find_it")} →
               </button>
@@ -282,7 +282,7 @@ export function EditorialHome({
               <div className="grid grid-cols-2 gap-2 mt-6">
                 <Link
                   href="/requests/new"
-                  className="bg-[#1a1a1a] text-white font-rr-mono text-[10px] uppercase tracking-[0.14em] text-center px-3 py-3.5 hover:bg-[#2e5b3e] transition-colors"
+                  className="bg-[#1a1a1a] text-white font-rr-mono text-[10px] uppercase tracking-[0.14em] text-center px-3 py-3.5 hover:bg-[#3a3a3a] transition-colors"
                 >
                   + {t("ed_create_request")}
                 </Link>
@@ -307,7 +307,7 @@ export function EditorialHome({
                 {tickerItems.map((item, i) => (
                   <span key={i} className="mx-6 inline-flex items-center gap-6">
                     <span>{item}</span>
-                    <span className="text-[#2e5b3e]">◆</span>
+                    <span className="text-[#6b7280]">◆</span>
                   </span>
                 ))}
               </span>
@@ -346,7 +346,7 @@ export function EditorialHome({
                     </Link>
                   )}
                   <div className="min-w-0">
-                    <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#2e5b3e]">
+                    <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
                       {(s.categories?.[0] ?? s.kindLabel ?? "").toString().replace(/_/g, " ")}
                     </div>
                     <h3 className="font-rr-editorial text-2xl md:text-[28px] font-semibold leading-tight mt-1.5">
@@ -356,7 +356,7 @@ export function EditorialHome({
                     </h3>
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-2 text-[13px] text-[#6b7280]">
                       {s.retail != null && <span className="font-medium text-[#1a1a1a]">${s.retail}</span>}
-                      <span className="font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#2e5b3e] text-[#2e5b3e] px-2 py-0.5">
+                      <span className="font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#1a1a1a] text-[#6b7280] px-2 py-0.5">
                         {String(s.status).toUpperCase()}
                       </span>
                     </div>
@@ -369,7 +369,7 @@ export function EditorialHome({
                       </Link>
                       <Link
                         href={runnerUrl(s)}
-                        className="font-rr-mono text-[10px] uppercase tracking-[0.18em] text-[#2e5b3e] px-1 py-2 hover:underline"
+                        className="font-rr-mono text-[10px] uppercase tracking-[0.18em] text-[#6b7280] px-1 py-2 hover:underline"
                       >
                         {t("req_new_title")}
                       </Link>
@@ -400,7 +400,7 @@ export function EditorialHome({
           <div className="md:text-right">
             <Link
               href="/earn"
-              className="inline-block bg-[#1a1a1a] text-white font-rr-mono text-[11px] uppercase tracking-[0.2em] px-8 py-4 hover:bg-[#2e5b3e] transition-colors"
+              className="inline-block bg-[#1a1a1a] text-white font-rr-mono text-[11px] uppercase tracking-[0.2em] px-8 py-4 hover:bg-[#3a3a3a] transition-colors"
             >
               {t("home_earn_cta")} →
             </Link>
