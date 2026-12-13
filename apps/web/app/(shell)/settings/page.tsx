@@ -34,7 +34,7 @@ export default async function SettingsPage({
       </header>
 
       {searchParams.saved === "1" && (
-        <div className="rounded-lg border border-green-800 bg-green-950/40 px-4 py-3 text-sm text-green-300">
+        <div className="border border-rr-frame bg-rr-surface-hi px-4 py-3 text-sm text-rr-text">
           Сохранено. Новые решения будут учитывать эти пороги.
         </div>
       )}

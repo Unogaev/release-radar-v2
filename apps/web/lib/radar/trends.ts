@@ -60,7 +60,22 @@ const STOP = new Set(
 const BORING_PAIRS = new Set([
   "release date", "first look", "black friday", "cyber monday", "gift guide", "hands on", "in hand",
   "on feet", "on foot", "best of", "week in", "this week", "weekend drops", "sneaker news",
+  "social media", "smart home", "data center", "data centers", "ai agent", "ai agents", "ai data",
+  "ai data center", "apple devices", "apple maps", "apple pay", "graphics card", "wireless charging",
+  "100 mile", "no reserve",
 ]);
+
+// Brand lines that cover many unrelated stories; never a trend on their own.
+const UMBRELLAS = new Set([
+  "air jordan", "air force", "air force 1", "air max", "nike sb", "new balance", "rolls royce", "land rover",
+  "mercedes amg", "mercedes benz", "vacheron constantin", "audemars piguet", "patek philippe", "grand seiko",
+  "macbook pro", "macbook air", "apple watch", "star wars", "louis vuitton", "van cleef & arpels", "a lange & sohne",
+]);
+
+// Families connoisseurs care about most get a ranking boost; general tech
+// and car news must clear a higher bar.
+const BOOST: Record<string, number> = { kicks: 12, watches: 12, luxury: 12, collect: 10, fragrance: 10 };
+const HIGHER_BAR = new Set(["tech", "cars"]);
 
 function clean(title: string): string {
   return title
@@ -242,7 +257,7 @@ export async function computeTrends(
 
   // Most specific wording first (longer runs), then breadth of coverage.
   const candidates = Array.from(pubsByPhraseFamily.entries())
-    .filter(([, pubs]) => pubs.size >= minSources)
+    .filter(([k, pubs]) => pubs.size >= (HIGHER_BAR.has(k.split("|")[0]) ? minSources + 1 : minSources))
     .map(([k, pubs]) => {
       const [fam, phrase] = k.split("|");
       return { fam, phrase, n: phrase.split(" ").length, pubs: pubs.size };
@@ -257,7 +272,7 @@ export async function computeTrends(
     const members = rows.filter((r) => !used.has(r) && familyOf(r.category) === fam && r.phrases.has(phrase));
     const pubs = new Map<string, Row>();
     for (const m of members) if (!pubs.has(m.sourceKey)) pubs.set(m.sourceKey, m);
-    if (pubs.size < minSources) continue;
+    if (pubs.size < (HIGHER_BAR.has(fam) ? minSources + 1 : minSources)) continue;
 
     // Label = the longest wording all publishers share around the phrase
     // ("rolex daytona" -> "Rolex Daytona Le Mans").
@@ -266,13 +281,15 @@ export async function computeTrends(
     // A bare brand line ("Air Jordan", "Mercedes AMG") covering many unrelated
     // stories is an umbrella, not a trend. Leave those headlines for more
     // specific topics.
-    if (label.split(" ").length <= 2 && members.length > pubs.size * 2 + 1) continue;
+    const words = label.split(" ");
+    if (UMBRELLAS.has(label)) continue;
+    if (words.length <= 2 && members.length >= pubs.size + 2) continue;
     members.forEach((m) => used.add(m));
 
     const latest = members.reduce((a, b) => (a.observedAt > b.observedAt ? a : b));
     const ageHours = (now - latest.observedAt.getTime()) / 3600_000;
     const trustSum = Array.from(pubs.values()).reduce((s, r) => s + r.trust, 0);
-    const score = Math.round(pubs.size * 10 + trustSum + Math.max(0, 48 - ageHours) / 4);
+    const score = Math.round(pubs.size * 10 + trustSum + Math.max(0, 48 - ageHours) / 4 + (BOOST[fam] ?? 0));
 
     const catCount = new Map<string, number>();
     for (const m of members) catCount.set(m.category, (catCount.get(m.category) ?? 0) + 1);
