@@ -11,7 +11,7 @@ import { AlertTriangle, ArrowLeft, CalendarDays } from "lucide-react";
 import Link from "next/link";
 
 function titleCase(s: string): string {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+  return s.replace(/\b\w/g, (c, i: number, str: string) => (i > 0 && /['\u2019]/.test(str[i - 1]) ? c : c.toUpperCase()));
 }
 
 function statusKey(status: string): "buy" | "apply" | "prepare" | "client" | "watch" | "skip" {

@@ -1,6 +1,6 @@
 {
-  "name": "Release Radar",
-  "short_name": "Radar",
+  "name": "Alertyy",
+  "short_name": "Alertyy",
   "start_url": "/now",
   "scope": "/",
   "display": "standalone",

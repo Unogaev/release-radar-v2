@@ -28,6 +28,7 @@ export default async function EditorialHomePage() {
     month: "long",
     day: "numeric",
     year: "numeric",
+    timeZone: "America/New_York",
   });
   return (
     <EditorialHome

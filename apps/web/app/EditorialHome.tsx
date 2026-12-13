@@ -79,7 +79,7 @@ export function EditorialHome({
         <div className="max-w-7xl mx-auto px-5 md:px-8">
           <div className="flex items-center justify-between py-5">
             <Link href="/" className="font-rr-display font-extrabold text-xl tracking-tight">
-              RADAR<sup className="text-[10px] align-super">®</sup>
+              Alertyy
             </Link>
             <nav className="hidden sm:flex items-center gap-8 font-rr-mono text-[11px] uppercase tracking-[0.2em]">
               <Link href="/now" className="border-b-2 border-[#1a1a1a] pb-1">
@@ -347,7 +347,7 @@ export function EditorialHome({
       <footer className="border-t-2 border-[#1a1a1a]">
         <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="font-rr-display font-extrabold text-lg tracking-tight">
-            RADAR<sup className="text-[9px] align-super">®</sup>
+            Alertyy
           </div>
           <div className="font-rr-editorial italic text-[#6b7280]">{t("ed_footer_tag")}</div>
           <nav className="flex gap-6 font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">

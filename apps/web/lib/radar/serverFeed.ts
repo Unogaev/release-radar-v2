@@ -183,7 +183,7 @@ function liquidityFor(sales: { observedAt: Date }[]): Signal["liquidity"] {
 
 
 function titleCase(s: string): string {
-  return s.replace(/\b\w/g, (c) => c.toUpperCase());
+  return s.replace(/\b\w/g, (c, i: number, str: string) => (i > 0 && /['\u2019]/.test(str[i - 1]) ? c : c.toUpperCase()));
 }
 
 function proxyImageUrl(url?: string | null): string | undefined {

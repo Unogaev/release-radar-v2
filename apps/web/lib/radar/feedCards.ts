@@ -85,7 +85,7 @@ type CardCandidate = {
 };
 
 function titleCase(s: string): string {
-  return decodeHtmlEntities(s).replace(/\b\w/g, (c) => c.toUpperCase());
+  return decodeHtmlEntities(s).replace(/\b\w/g, (c, i: number, str: string) => (i > 0 && /['\u2019]/.test(str[i - 1]) ? c : c.toUpperCase()));
 }
 
 function isRootUrl(u: string | null | undefined): boolean {
