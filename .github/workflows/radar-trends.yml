@@ -1,0 +1,34 @@
+name: radar-trends (read-only report)
+
+# Prints what independent expert sources are writing about, straight from
+# production data. Read-only; useful for tuning the trend layer.
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Window in days"
+        default: "7"
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/radar-trends.yml"
+      - "apps/web/lib/radar/trends.ts"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wait for production deploy
+        if: github.event_name == 'push'
+        run: sleep 150
+      - name: Fetch /api/cron/trends
+        run: |
+          days="${{ github.event.inputs.days || '7' }}"
+          code=$(curl -s -o /tmp/trends.json -w "%{http_code}" --max-time 60 \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            "https://alertyy.com/api/cron/trends?days=${days}")
+          echo "trends HTTP $code"
+          cat /tmp/trends.json; echo
+          test "$code" = "200"
