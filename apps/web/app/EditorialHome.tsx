@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { DerivedSignal } from "@/lib/radar/types";
+import type { Trend } from "@/lib/radar/trends";
 
 type ProofItem = {
   id: string;
@@ -15,6 +16,94 @@ type ProofItem = {
 };
 
 const PAPER = "bg-white text-[#1a1a1a]";
+
+const CATEGORY_LABEL: Record<string, { ru: string; en: string }> = {
+  sneakers: { ru: "Кроссовки", en: "Sneakers" },
+  streetwear: { ru: "Streetwear", en: "Streetwear" },
+  watches: { ru: "Часы", en: "Watches" },
+  luxury: { ru: "Luxury", en: "Luxury" },
+  technology: { ru: "Техника", en: "Tech" },
+  tech: { ru: "Техника", en: "Tech" },
+  gpu: { ru: "Видеокарты", en: "GPU" },
+  cameras: { ru: "Камеры", en: "Cameras" },
+  gaming: { ru: "Игры", en: "Gaming" },
+  cars: { ru: "Авто", en: "Cars" },
+  lego: { ru: "LEGO", en: "LEGO" },
+  collectibles: { ru: "Коллекционное", en: "Collectibles" },
+  fragrance: { ru: "Парфюмерия", en: "Fragrance" },
+  vintage: { ru: "Винтаж", en: "Vintage" },
+};
+
+function agoLabel(iso: string, ru: boolean): string {
+  const h = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 3600_000));
+  if (h < 1) return ru ? "только что" : "just now";
+  if (h < 24) return ru ? `${h} ч назад` : `${h}h ago`;
+  const d = Math.round(h / 24);
+  return ru ? `${d} дн назад` : `${d}d ago`;
+}
+
+function TrendsSection({ trends, ru }: { trends: Trend[]; ru: boolean }) {
+  if (trends.length === 0) return null;
+  return (
+    <section className="max-w-7xl mx-auto px-5 md:px-8 pt-12 md:pt-16">
+      <div className="flex items-end justify-between gap-4 mb-2">
+        <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
+          {ru ? "О чём пишут знатоки" : "What the experts are writing about"}
+        </h2>
+        <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
+          {ru ? "7 дней · независимые издания" : "7 days · independent outlets"}
+        </div>
+      </div>
+      <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
+        {ru
+          ? "Тема попадает сюда, только если о ней независимо написали минимум два экспертных издания. Каталоги магазинов не считаются."
+          : "A topic appears here only when at least two independent expert outlets wrote about it. Shop catalogs do not count."}
+      </p>
+      <div className="border-t-2 border-[#1a1a1a] grid md:grid-cols-2 gap-x-10">
+        {trends.map((tr, i) => {
+          const cat = CATEGORY_LABEL[tr.category];
+          return (
+            <article key={tr.key} className="grid grid-cols-[auto_1fr] gap-4 py-6 border-b border-[#e5e7eb] items-start">
+              <div className="w-[88px] h-[88px] md:w-[104px] md:h-[104px] overflow-hidden bg-[#f3f4f6] flex items-center justify-center">
+                {tr.imageUrl ? (
+                  <img src={tr.imageUrl} alt={tr.label} className="w-full h-full object-cover" loading="lazy" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="font-rr-mono text-[22px] text-[#9ca3af]">{String(i + 1).padStart(2, "0")}</span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#2e5b3e]">
+                  {cat ? (ru ? cat.ru : cat.en) : tr.category} · {agoLabel(tr.latestAt, ru)}
+                </div>
+                <h3 className="font-rr-editorial text-xl md:text-[24px] font-semibold leading-tight mt-1">
+                  {tr.label}
+                </h3>
+                <div className="mt-2 text-[13px] text-[#6b7280]">
+                  <span className="font-medium text-[#1a1a1a]">
+                    {ru ? `Пишут ${tr.sourceCount}:` : `${tr.sourceCount} outlets:`}
+                  </span>{" "}
+                  {tr.mentions.map((m, j) => (
+                    <span key={`${m.source}-${j}`}>
+                      {j > 0 && ", "}
+                      {m.url ? (
+                        <a href={m.url} target="_blank" rel="noopener noreferrer" title={m.title} className="underline decoration-[#d1d5db] hover:decoration-[#1a1a1a]">
+                          {m.source}
+                        </a>
+                      ) : (
+                        m.source
+                      )}
+                    </span>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-[13px] text-[#4b5563] line-clamp-2">«{tr.mentions[0]?.title}»</p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 function Kicker({ children }: { children: React.ReactNode }) {
   return (
@@ -30,14 +119,16 @@ export function EditorialHome({
   openCount,
   proof,
   today,
+  trends = [],
 }: {
+  trends?: Trend[];
   signals: DerivedSignal[];
   tickerSignals: DerivedSignal[];
   openCount: number;
   proof: ProofItem[];
   today: string;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const router = useRouter();
   const [q, setQ] = useState("");
 
@@ -224,6 +315,9 @@ export function EditorialHome({
           </div>
         </div>
       )}
+
+      {/* WHAT THE EXPERTS WRITE ABOUT */}
+      <TrendsSection trends={trends} ru={lang === "ru"} />
 
       {/* WHAT IS MOVING NOW */}
       <section className="max-w-7xl mx-auto px-5 md:px-8 py-12 md:py-16">

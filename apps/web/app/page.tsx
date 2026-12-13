@@ -3,6 +3,7 @@ import { derive } from "@/lib/radar/derive";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 import { EditorialHome } from "./EditorialHome";
+import { computeTrends, type Trend } from "@/lib/radar/trends";
 
 export const revalidate = 60;
 
@@ -20,6 +21,13 @@ export default async function EditorialHomePage() {
       })
       .then((rows) => rows.map((r) => ({ ...r, updatedAt: r.updatedAt.toISOString() }))),
   ]);
+  // Trends must never take the home page down: on any error, show none.
+  let trends: Trend[] = [];
+  try {
+    trends = (await computeTrends(prisma as any, { days: 7, minSources: 2, limit: 8 })).trends;
+  } catch (error) {
+    console.error("trends failed", error);
+  }
   const withMedia = payload.signals.filter((s) => s.imageUrl && s.primaryUrl);
   const signals = withMedia.slice(0, 5).map(derive);
   const tickerSignals = payload.signals.slice(0, 10).map(derive);
@@ -37,6 +45,7 @@ export default async function EditorialHomePage() {
       openCount={openCount}
       proof={proof}
       today={today}
+      trends={trends}
     />
   );
 }
