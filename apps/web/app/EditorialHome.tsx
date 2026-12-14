@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
 import type { DerivedSignal } from "@/lib/radar/types";
 import type { Trend } from "@/lib/radar/trends";
+import type { Drop } from "@/lib/radar/drops";
+import { BUYERS, buyerUrl } from "@/lib/buyers";
 
 type ProofItem = {
   id: string;
@@ -40,6 +42,152 @@ function agoLabel(iso: string, ru: boolean): string {
   if (h < 24) return ru ? `${h} ч назад` : `${h}h ago`;
   const d = Math.round(h / 24);
   return ru ? `${d} дн назад` : `${d}d ago`;
+}
+
+
+const RU_PERIOD: Record<string, string> = {
+  Holiday: "Праздничный сезон", Spring: "Весна", Summer: "Лето", Fall: "Осень", Winter: "Зима",
+  Early: "Начало", Late: "Конец", Mid: "Середина",
+  January: "Январь", February: "Февраль", March: "Март", April: "Апрель", May: "Май", June: "Июнь",
+  July: "Июль", August: "Август", September: "Сентябрь", October: "Октябрь", November: "Ноябрь", December: "Декабрь",
+};
+function periodLabel(p: string, ru: boolean): string {
+  if (!ru) return p;
+  const [w, y] = p.split(" ");
+  return `${RU_PERIOD[w] ?? w} ${y}`;
+}
+
+function dropDay(date: string, ru: boolean): { wd: string; day: string } {
+  const [y, m, d] = date.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d, 12));
+  const loc = ru ? "ru-RU" : "en-US";
+  return {
+    wd: dt.toLocaleDateString(loc, { weekday: "short", timeZone: "UTC" }).replace(".", ""),
+    day: dt.toLocaleDateString(loc, { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", ""),
+  };
+}
+
+function DropsSection({ upcoming, expected, ru }: { upcoming: Drop[]; expected: Drop[]; ru: boolean }) {
+  if (upcoming.length === 0 && expected.length === 0) return null;
+  const kindLabel = (k: Drop["kind"]) =>
+    k === "restock" ? (ru ? "Ресток" : "Restock") : k === "raffle" ? (ru ? "Raffle" : "Raffle") : ru ? "Релиз" : "Release";
+  return (
+    <section id="drops" className="max-w-7xl mx-auto px-5 md:px-8 pt-12 md:pt-16">
+      <div className="flex items-end justify-between gap-4 mb-2">
+        <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
+          {ru ? "Дропы и ожидания" : "Drops & anticipation"}
+        </h2>
+        <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
+          {ru ? "Даты — из публикаций изданий" : "Dates as reported by outlets"}
+        </div>
+      </div>
+      <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
+        {ru
+          ? "Ближайшие релизы, рестоки и raffle, о которых пишут кроссовочные и коллекционные издания. «Пишут N» — сколько независимых изданий освещают дроп: чем больше, тем выше ажиотаж."
+          : "Upcoming releases, restocks and raffles reported by sneaker and collectibles outlets. “N outlets” is how many independent outlets cover the drop — more means more hype."}
+      </p>
+      <div className="border-t-2 border-[#1a1a1a]">
+        {upcoming.map((d) => {
+          const day = dropDay(d.date!, ru);
+          const hot = d.hype >= 3;
+          return (
+            <article key={d.key} className="grid grid-cols-[64px_1fr] md:grid-cols-[88px_72px_1fr_auto] gap-4 md:gap-6 py-5 border-b border-[#e5e7eb] items-center">
+              <div className="text-center border border-[#1a1a1a] py-2">
+                <div className="font-rr-mono text-[10px] uppercase tracking-[0.16em] text-[#6b7280]">{day.wd}</div>
+                <div className="font-rr-editorial text-lg md:text-xl font-semibold leading-none mt-1">{day.day}</div>
+              </div>
+              <div className="hidden md:block w-[72px] h-[72px] bg-[#f3f4f6] overflow-hidden">
+                {d.imageUrl && <img src={d.imageUrl} alt={d.label} className="w-full h-full object-cover" loading="lazy" referrerPolicy="no-referrer" />}
+              </div>
+              <div className="min-w-0">
+                <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
+                  {kindLabel(d.kind)}
+                  {hot && <span className="ml-2 text-[#1a1a1a]">· {ru ? "Ажиотаж" : "Hype"}</span>}
+                </div>
+                <h3 className="font-rr-editorial text-lg md:text-[22px] font-semibold leading-tight mt-0.5">{d.label}</h3>
+                <div className="mt-1 text-[12px] text-[#6b7280]">
+                  {ru ? `Пишут ${d.hype}: ` : `${d.hype} outlet${d.hype > 1 ? "s" : ""}: `}
+                  {d.sources.map((s, j) => (
+                    <span key={`${s.name}-${j}`}>
+                      {j > 0 && ", "}
+                      {s.url ? (
+                        <a href={s.url} target="_blank" rel="noopener noreferrer" title={s.title} className="underline decoration-[#d1d5db] hover:decoration-[#1a1a1a]">{s.name}</a>
+                      ) : s.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <Link
+                href={`/requests/new?model=${encodeURIComponent(d.label)}`}
+                className="col-span-2 md:col-span-1 justify-self-start md:justify-self-end font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#1a1a1a] px-4 py-2 hover:bg-[#1a1a1a] hover:text-white transition-colors whitespace-nowrap"
+              >
+                {ru ? "Хочу достать →" : "I want this →"}
+              </Link>
+            </article>
+          );
+        })}
+      </div>
+      {expected.length > 0 && (
+        <div className="mt-6">
+          <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] mb-2">
+            {ru ? "Ожидаются — точная дата пока не объявлена" : "Expected — exact date not announced yet"}
+          </div>
+          <ul className="grid md:grid-cols-2 gap-x-10">
+            {expected.map((d) => (
+              <li key={d.key} className="py-2.5 border-b border-[#e5e7eb] flex items-baseline justify-between gap-4">
+                <span className="text-[15px] text-[#1a1a1a] truncate" title={d.sources[0]?.title}>{d.label}</span>
+                <span className="font-rr-mono text-[10px] uppercase tracking-[0.16em] text-[#6b7280] whitespace-nowrap">
+                  {periodLabel(d.period!, ru)} · {ru ? `пишут ${d.hype}` : `${d.hype} outl.`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function BuyersSection({ ru }: { ru: boolean }) {
+  const niche = (n: string) =>
+    n === "sneakers" ? (ru ? "Кроссовки" : "Sneakers") : n === "watches" ? (ru ? "Часы" : "Watches") : "Luxury";
+  return (
+    <section id="buyers" className="max-w-7xl mx-auto px-5 md:px-8 pt-12 md:pt-16">
+      <div className="flex items-end justify-between gap-4 mb-2">
+        <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
+          {ru ? "На кого смотрят байеры" : "Who buyers watch"}
+        </h2>
+        <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
+          {ru ? "Реселлеры · дилеры · коллекционеры" : "Resellers · dealers · collectors"}
+        </div>
+      </div>
+      <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
+        {ru
+          ? "Публичные аккаунты, по которым видно, что рынок берёт и почём. Каждый аккаунт сверен с публикацией о нём."
+          : "Public accounts that show what the market buys and for how much. Each one is checked against a published source."}
+      </p>
+      <div className="border-t-2 border-[#1a1a1a] grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10">
+        {BUYERS.map((b) => (
+          <article key={b.handle} className="py-5 border-b border-[#e5e7eb]">
+            <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
+              {niche(b.niche)} · {b.city}
+            </div>
+            <h3 className="font-rr-editorial text-xl font-semibold leading-tight mt-1">{b.name}</h3>
+            <div className="text-[13px] text-[#1a1a1a] mt-0.5">{ru ? b.role.ru : b.role.en}</div>
+            <p className="text-[13px] text-[#4b5563] mt-2 leading-relaxed">{ru ? b.why.ru : b.why.en}</p>
+            <div className="mt-3 flex items-center gap-4 text-[12px]">
+              <a href={buyerUrl(b)} target="_blank" rel="noopener noreferrer" className="font-rr-mono uppercase tracking-[0.16em] text-[10px] border-b border-[#1a1a1a] pb-0.5">
+                @{b.handle} →
+              </a>
+              <a href={b.verifiedBy} target="_blank" rel="noopener noreferrer" className="text-[#9ca3af] hover:text-[#1a1a1a] underline decoration-[#e5e7eb]">
+                {ru ? "источник" : "source"}
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function TrendsSection({ trends, ru }: { trends: Trend[]; ru: boolean }) {
@@ -120,8 +268,10 @@ export function EditorialHome({
   proof,
   today,
   trends = [],
+  drops = { upcoming: [], expected: [] },
 }: {
   trends?: Trend[];
+  drops?: { upcoming: Drop[]; expected: Drop[] };
   signals: DerivedSignal[];
   tickerSignals: DerivedSignal[];
   openCount: number;
@@ -318,8 +468,14 @@ export function EditorialHome({
         </div>
       )}
 
+      {/* DROPS & ANTICIPATION */}
+      <DropsSection upcoming={drops.upcoming} expected={drops.expected} ru={lang === "ru"} />
+
       {/* WHAT THE EXPERTS WRITE ABOUT */}
       <TrendsSection trends={trends} ru={lang === "ru"} />
+
+      {/* WHO BUYERS WATCH */}
+      <BuyersSection ru={lang === "ru"} />
 
       {/* WHAT IS MOVING NOW */}
       <section className="max-w-7xl mx-auto px-5 md:px-8 py-12 md:py-16">

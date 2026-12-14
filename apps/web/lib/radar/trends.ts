@@ -70,6 +70,12 @@ const UMBRELLAS = new Set([
   "air jordan", "air force", "air force 1", "air max", "nike sb", "new balance", "rolls royce", "land rover",
   "mercedes amg", "mercedes benz", "vacheron constantin", "audemars piguet", "patek philippe", "grand seiko",
   "macbook pro", "macbook air", "apple watch", "star wars", "louis vuitton", "van cleef & arpels", "a lange & sohne",
+  // model lines that carry many different releases
+  "nike sb dunk low", "sb dunk low", "nike dunk low", "dunk low", "nike air force 1 low", "air force 1 low",
+  "air jordan 1 low", "air jordan 1", "air jordan 4", "nike air max 95", "air max 95", "air max 1", "new balance 990",
+  // retailers, cities and fairs are context, not products
+  "ahmed seddiqi", "seddiqi", "las vegas", "new york", "los angeles", "hong kong", "dubai watch week",
+  "geneva watch days", "watches & wonders", "watches and wonders", "only watch",
 ]);
 
 // Families connoisseurs care about most get a ranking boost; general tech
@@ -115,7 +121,9 @@ function sharedLabel(phrase: string, titles: string[]): string {
       for (let end = i + needle.length; end <= base.length; end++) {
         const seq = base.slice(start, end);
         if (seq.length <= best.length) continue;
-        if (lists.every((l) => containsSeq(l, seq))) best = seq;
+        // Shared by most outlets (not all): keeps the brand when one headline drops it.
+        const hits = lists.filter((l) => containsSeq(l, seq)).length;
+        if (hits >= Math.max(2, Math.ceil(lists.length * 0.6))) best = seq;
       }
     }
   }

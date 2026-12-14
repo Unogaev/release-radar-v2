@@ -14,6 +14,7 @@ on:
     paths:
       - ".github/workflows/radar-trends.yml"
       - "apps/web/lib/radar/trends.ts"
+      - "apps/web/lib/radar/drops.ts"
 
 jobs:
   report:
@@ -32,5 +33,5 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
             "https://${host}/api/cron/trends?days=${days}")
           echo "trends HTTP $code"
-          head -c 60000 /tmp/trends.json; echo
+          head -c 120000 /tmp/trends.json; echo
           test "$code" = "200"

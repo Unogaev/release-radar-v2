@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 import { EditorialHome } from "./EditorialHome";
 import { computeTrends, type Trend } from "@/lib/radar/trends";
+import { computeDrops, type Drop } from "@/lib/radar/drops";
 
 export const revalidate = 60;
 
@@ -28,8 +29,15 @@ export default async function EditorialHomePage() {
   } catch (error) {
     console.error("trends failed", error);
   }
+  let drops: { upcoming: Drop[]; expected: Drop[] } = { upcoming: [], expected: [] };
+  try {
+    const d = await computeDrops(prisma as any, { days: 21, limit: 10 });
+    drops = { upcoming: d.upcoming, expected: d.expected };
+  } catch (error) {
+    console.error("drops failed", error);
+  }
   const withMedia = payload.signals.filter((s) => s.imageUrl && s.primaryUrl);
-  const signals = withMedia.slice(0, 5).map(derive);
+  const signals = withMedia.slice(0, 3).map(derive);
   const tickerSignals = payload.signals.slice(0, 10).map(derive);
   const today = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -46,6 +54,7 @@ export default async function EditorialHomePage() {
       proof={proof}
       today={today}
       trends={trends}
+      drops={drops}
     />
   );
 }

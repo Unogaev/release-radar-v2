@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { computeTrends } from "@/lib/radar/trends";
+import { computeDrops } from "@/lib/radar/drops";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -30,7 +31,13 @@ export async function GET(req: NextRequest) {
     select: { id: true, name: true },
   });
   const nameById = new Map(names.map((n) => [n.id, n.name]));
+  const drops = await computeDrops(prisma as any, { days: 21, limit: 25 });
   return NextResponse.json({
+    drops: {
+      scanned: drops.scanned,
+      upcoming: drops.upcoming.map((d) => ({ date: d.date, kind: d.kind, hype: d.hype, label: d.label, src: d.sources.map((s) => s.name), t: d.sources[0]?.title })),
+      expected: drops.expected.map((d) => ({ period: d.period, hype: d.hype, label: d.label, t: d.sources[0]?.title })),
+    },
     ...result,
     perSource: perSource
       .map((p) => ({ source: nameById.get(p.sourceId) ?? p.sourceId, headlines: p._count._all }))
