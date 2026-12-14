@@ -291,6 +291,8 @@ export async function computeTrends(
     // specific topics.
     const words = label.split(" ");
     if (UMBRELLAS.has(label)) continue;
+    // Software and AI news is not something a buyer can buy.
+    if (/\b(ai|app|apps|software|ios|android|chatgpt|gemini|copilot|update)\b/.test(label) || label === "nano banana" || label.startsWith("nano banana")) continue;
     if (words.length <= 2 && members.length >= pubs.size + 2) continue;
     members.forEach((m) => used.add(m));
 

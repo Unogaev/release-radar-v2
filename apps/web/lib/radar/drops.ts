@@ -45,7 +45,9 @@ const WEEKDAYS: Record<string, number> = {
 // A headline must say something about a release to count as a drop.
 const DROP_WORDS =
   /\b(release date|releases?|releasing|drops?|dropping|restocks?|restocking|raffle|launch(?:es|ing)?|arrives?|arriving|coming|pre-?order|available|sortie|sort le|disponible|date de sortie)\b/i;
-const NOT_A_DROP = /\b(review|recap|best of|ranking|ranked|interview|podcast|history of|deals?|sale|discount|price drop|on sale|% off|stock market|earnings)\b/i;
+const NOT_A_DROP = /\b(review|recap|best of|ranking|ranked|interview|podcast|history of|deals?|sale|discount|price drop|on sale|% off|stock market|earnings|best releases|releases this week|this week[’']?s|roundup|round-up|k-drama|drama|episodes?|streaming|to stream|movie|film|tv series|trailer)\b/i;
+// Games are only drops when they are physical/collectible.
+const GAMING_PHYSICAL = /\b(console|controller|bundle|limited|collector[’']?s|edition|amiibo|handheld|steelbook)\b/i;
 
 // Where the product name ends in a release headline.
 const LABEL_CUT =
@@ -185,6 +187,11 @@ function tokenSet(label: string): Set<string> {
       .filter((w) => w && !STOP.has(w)),
   );
 }
+/** The colorway nickname in quotes: “Space Jam”, 'Georgetown'. */
+function nickname(label: string): string | null {
+  const m = /[“"‘'«]([^”"’'»]{2,40})[”"’'»]/.exec(label);
+  return m ? m[1].toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() : null;
+}
 function similar(a: Set<string>, b: Set<string>): boolean {
   let inter = 0;
   for (const w of a) if (b.has(w)) inter++;
@@ -194,6 +201,7 @@ function similar(a: Set<string>, b: Set<string>): boolean {
 
 type Cand = {
   label: string;
+  nick: string | null;
   tokens: Set<string>;
   date: string | null;
   period: string | null;
@@ -232,6 +240,7 @@ export async function computeDrops(
   for (const s of signals) {
     const title = cleanTitle(s.rawText ?? "");
     if (title.length < 10 || !DROP_WORDS.test(title) || NOT_A_DROP.test(title)) continue;
+    if (s.source.category === "gaming" && !GAMING_PHYSICAL.test(title)) continue;
     const when = parseWhen(title, s.observedAt);
     const label = dropLabel(title);
     const tokens = tokenSet(label);
@@ -240,6 +249,7 @@ export async function computeDrops(
     const kind: Drop["kind"] = /restock/.test(lower) ? "restock" : /raffle/.test(lower) ? "raffle" : "release";
     cands.push({
       label,
+      nick: nickname(label),
       tokens,
       date: when.date,
       period: when.period,
@@ -255,7 +265,10 @@ export async function computeDrops(
   // Group the same release across outlets.
   const groups: Cand[][] = [];
   for (const c of cands) {
-    const g = groups.find((grp) => grp.some((x) => similar(x.tokens, c.tokens)));
+    // Same model line with a different nickname is a different release.
+    const g = groups.find((grp) =>
+      grp.some((x) => similar(x.tokens, c.tokens) && !(x.nick && c.nick && x.nick !== c.nick)),
+    );
     if (g) g.push(c);
     else groups.push([c]);
   }
@@ -298,8 +311,20 @@ export async function computeDrops(
     .filter((d) => d.date && d.date >= today)
     .sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : b.hype - a.hype))
     .slice(0, limit);
+  const nowP = etParts(new Date());
+  const MONTH_NAMES = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+  const periodStillAhead = (p: string) => {
+    const [w, y] = p.toLowerCase().split(" ");
+    const year = Number(y);
+    if (year > nowP.y) return true;
+    if (year < nowP.y) return false;
+    const mi = MONTH_NAMES.indexOf(w);
+    if (mi >= 0) return mi + 1 >= nowP.m;
+    const seasonEnd: Record<string, number> = { early: 4, spring: 5, mid: 8, summer: 8, fall: 11, late: 12, holiday: 12, winter: 12 };
+    return (seasonEnd[w] ?? 12) >= nowP.m;
+  };
   const expected = drops
-    .filter((d) => !d.date && d.period && d.hype >= 1)
+    .filter((d) => !d.date && d.period && periodStillAhead(d.period))
     .sort((a, b) => b.hype - a.hype)
     .slice(0, 8);
 
