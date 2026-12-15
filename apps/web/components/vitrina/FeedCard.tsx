@@ -1,5 +1,8 @@
 "use client";
 
+import { useLanguage } from "@/lib/i18n";
+import { ctaLabel } from "@/lib/labels";
+import { timeAgo } from "@/lib/timeAgo";
 import { Badge } from "./Badge";
 import { Card } from "./Card";
 import { Countdown } from "./Countdown";
@@ -33,17 +36,8 @@ export interface FeedCardData {
   marginPct?: number | null;
 }
 
-function timeAgo(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
-}
-
 export function FeedCard({ data, onAction }: { data: FeedCardData; onAction?: (id: string, cta: string) => void }) {
+  const { lang, tx } = useLanguage();
   const vm = buildCardViewModel({
     kind: data.kind,
     status: data.status,
@@ -63,7 +57,7 @@ export function FeedCard({ data, onAction }: { data: FeedCardData; onAction?: (i
     : data.kind === "NEWS" ? "news"
     : "watch") as "buy" | "apply" | "prepare" | "client" | "watch" | "release" | "news";
 
-  const checked = timeAgo(data.checkedAt);
+  const checked = timeAgo(data.checkedAt, tx);
 
   return (
     <Card>
@@ -102,7 +96,7 @@ export function FeedCard({ data, onAction }: { data: FeedCardData; onAction?: (i
             {data.store && <span>{data.store}</span>}
             {data.store && data.region && <span>·</span>}
             {data.region && <span>{data.region}</span>}
-            {checked && <span>· checked {checked}</span>}
+            {checked && <span>· {tx("checked", "verificado", "проверено")} {checked}</span>}
           </div>
         )}
         <div className="mt-4">
@@ -126,7 +120,7 @@ export function FeedCard({ data, onAction }: { data: FeedCardData; onAction?: (i
                     : `/signals/${data.detailId ?? data.id}`
             }
           >
-            {vm.ctaLabel}
+            {ctaLabel(vm.cta, lang)}
           </CTAButton>
         </div>
       </div>

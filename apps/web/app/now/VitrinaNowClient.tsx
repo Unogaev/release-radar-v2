@@ -6,6 +6,9 @@ import { FeedHeader } from "@/components/vitrina/FeedHeader";
 import { BottomNav } from "@/components/vitrina/BottomNav";
 import { VitrinaFeed } from "@/components/vitrina/VitrinaFeed";
 import type { FeedCardData } from "@/components/vitrina/FeedCard";
+import { useLanguage } from "@/lib/i18n";
+import { alertTitle } from "@/lib/labels";
+import { localeOf, type Lang } from "@/lib/lang";
 import { netProfit, marginPct } from "@/lib/radar/cardViewModel";
 
 function normStatus(s: string): string {
@@ -82,24 +85,6 @@ function regionOfStore(store: string | null | undefined): string | null {
   return null;
 }
 
-const HEADLINE_PREFIX: Record<string, string> = {
-  "Неожиданный ресток": "Unexpected restock",
-  "Изменилась цена или доступность": "Price or availability changed",
-  "Ресток": "Restock",
-  "Снижение цены": "Price drop",
-  "Новая цена": "New price",
-};
-
-function translateHeadline(h: string): string {
-  const idx = h.indexOf(" · ");
-  if (idx > 0) {
-    const first = h.slice(0, idx);
-    const en = HEADLINE_PREFIX[first];
-    if (en) return en + h.slice(idx);
-  }
-  return h;
-}
-
 /**
  * Релиз считается «предстоящим» до конца своих ET-суток запуска:
  * вышедший сегодня утром дроп остаётся в таймлайне весь день,
@@ -114,13 +99,13 @@ function etDayKey(iso: string): string {
   }).format(new Date(iso));
 }
 
-function signalToCard(s: Signal): FeedCardData {
+function signalToCard(s: Signal, lang: Lang): FeedCardData {
   const status = normStatus(s.status);
   const isAlert = status === "buy" || status === "apply" || status === "prepare" || status === "client";
   const todayKey = etDayKey(new Date().toISOString());
   const futureLaunch = s.launchAt ? etDayKey(s.launchAt) >= todayKey : false;
   const hasFull = s.retail != null && s.completedSalesCount > 0 && s.expectedResale != null;
-  const name = translateHeadline(s.model);
+  const name = alertTitle(s.model, lang);
   return {
     id: s.id,
     kind: futureLaunch ? "RELEASE" : isAlert ? "ALERT" : "SIGNAL",
@@ -144,9 +129,9 @@ function signalToCard(s: Signal): FeedCardData {
   };
 }
 
-function newsToCard(n: NewsItem): FeedCardData {
+function newsToCard(n: NewsItem, lang: Lang): FeedCardData {
   const kind = n.kind === "RELEASE" ? "RELEASE" : n.kind === "ALERT" ? "ALERT" : n.kind === "SIGNAL" ? "SIGNAL" : "NEWS";
-  const name = translateHeadline(n.headline);
+  const name = alertTitle(n.headline, lang);
   return {
     id: n.id,
     detailId: n.decisionId ?? null,
@@ -166,13 +151,14 @@ function newsToCard(n: NewsItem): FeedCardData {
 }
 
 export function VitrinaNowClient({ payload }: { payload: FeedPayload; isStale?: boolean }) {
+  const { lang } = useLanguage();
   const cards = useMemo<FeedCardData[]>(
-    () => [...payload.signals.map(signalToCard), ...payload.newsItems.map(newsToCard)],
-    [payload],
+    () => [...payload.signals.map((s) => signalToCard(s, lang)), ...payload.newsItems.map((n) => newsToCard(n, lang))],
+    [payload, lang],
   );
   const urgentCount = cards.filter((c) => c.kind === "ALERT").length;
   const checkedLabel =
-    new Date(payload.scannedAt).toLocaleTimeString("en-US", {
+    new Date(payload.scannedAt).toLocaleTimeString(localeOf(lang), {
       hour: "numeric",
       minute: "2-digit",
       timeZone: "America/New_York",

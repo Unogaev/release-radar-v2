@@ -8,6 +8,10 @@ import type { DerivedSignal } from "@/lib/radar/types";
 import type { Trend } from "@/lib/radar/trends";
 import type { Drop } from "@/lib/radar/drops";
 import { BUYERS, buyerUrl } from "@/lib/buyers";
+import { LangSwitcher } from "@/components/LangSwitcher";
+import { categoryLabel } from "@/lib/categories";
+import { statusLabel } from "@/lib/labels";
+import { localeOf, pick, type Lang, type Tx } from "@/lib/lang";
 
 type ProofItem = {
   id: string;
@@ -19,29 +23,12 @@ type ProofItem = {
 
 const PAPER = "bg-white text-[#1a1a1a]";
 
-const CATEGORY_LABEL: Record<string, { ru: string; en: string }> = {
-  sneakers: { ru: "Кроссовки", en: "Sneakers" },
-  streetwear: { ru: "Streetwear", en: "Streetwear" },
-  watches: { ru: "Часы", en: "Watches" },
-  luxury: { ru: "Luxury", en: "Luxury" },
-  technology: { ru: "Техника", en: "Tech" },
-  tech: { ru: "Техника", en: "Tech" },
-  gpu: { ru: "Видеокарты", en: "GPU" },
-  cameras: { ru: "Камеры", en: "Cameras" },
-  gaming: { ru: "Игры", en: "Gaming" },
-  cars: { ru: "Авто", en: "Cars" },
-  lego: { ru: "LEGO", en: "LEGO" },
-  collectibles: { ru: "Коллекционное", en: "Collectibles" },
-  fragrance: { ru: "Парфюмерия", en: "Fragrance" },
-  vintage: { ru: "Винтаж", en: "Vintage" },
-};
-
-function agoLabel(iso: string, ru: boolean): string {
+function agoLabel(iso: string, tx: Tx): string {
   const h = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 3600_000));
-  if (h < 1) return ru ? "только что" : "just now";
-  if (h < 24) return ru ? `${h} ч назад` : `${h}h ago`;
+  if (h < 1) return tx("just now", "recién", "только что");
+  if (h < 24) return tx(`${h}h ago`, `hace ${h} h`, `${h} ч назад`);
   const d = Math.round(h / 24);
-  return ru ? `${d} дн назад` : `${d}d ago`;
+  return tx(`${d}d ago`, `hace ${d} d`, `${d} дн назад`);
 }
 
 
@@ -51,44 +38,54 @@ const RU_PERIOD: Record<string, string> = {
   January: "Январь", February: "Февраль", March: "Март", April: "Апрель", May: "Май", June: "Июнь",
   July: "Июль", August: "Август", September: "Сентябрь", October: "Октябрь", November: "Ноябрь", December: "Декабрь",
 };
-function periodLabel(p: string, ru: boolean): string {
-  if (!ru) return p;
+const ES_PERIOD: Record<string, string> = {
+  Holiday: "Temporada navideña", Spring: "Primavera", Summer: "Verano", Fall: "Otoño", Winter: "Invierno",
+  Early: "Principios de", Late: "Finales de", Mid: "Mediados de",
+  January: "Enero", February: "Febrero", March: "Marzo", April: "Abril", May: "Mayo", June: "Junio",
+  July: "Julio", August: "Agosto", September: "Septiembre", October: "Octubre", November: "Noviembre", December: "Diciembre",
+};
+function periodLabel(p: string, lang: Lang): string {
+  const names = lang === "ru" ? RU_PERIOD : lang === "es" ? ES_PERIOD : null;
+  if (!names) return p;
   const [w, y] = p.split(" ");
-  return `${RU_PERIOD[w] ?? w} ${y}`;
+  return `${names[w] ?? w} ${y}`;
 }
 
-function dropDay(date: string, ru: boolean): { wd: string; day: string } {
+function dropDay(date: string, lang: Lang): { wd: string; day: string } {
   const [y, m, d] = date.split("-").map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d, 12));
-  const loc = ru ? "ru-RU" : "en-US";
+  const loc = localeOf(lang);
   return {
     wd: dt.toLocaleDateString(loc, { weekday: "short", timeZone: "UTC" }).replace(".", ""),
     day: dt.toLocaleDateString(loc, { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", ""),
   };
 }
 
-function DropsSection({ upcoming, expected, ru }: { upcoming: Drop[]; expected: Drop[]; ru: boolean }) {
+function DropsSection({ upcoming, expected }: { upcoming: Drop[]; expected: Drop[] }) {
+  const { tx, lang } = useLanguage();
   if (upcoming.length === 0 && expected.length === 0) return null;
   const kindLabel = (k: Drop["kind"]) =>
-    k === "restock" ? (ru ? "Ресток" : "Restock") : k === "raffle" ? (ru ? "Raffle" : "Raffle") : ru ? "Релиз" : "Release";
+    k === "restock" ? tx("Restock", "Restock", "Ресток") : k === "raffle" ? tx("Raffle", "Sorteo", "Raffle") : tx("Release", "Lanzamiento", "Релиз");
   return (
     <section id="drops" className="max-w-7xl mx-auto px-5 md:px-8 pt-12 md:pt-16">
       <div className="flex items-end justify-between gap-4 mb-2">
         <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
-          {ru ? "Дропы и ожидания" : "Drops & anticipation"}
+          {tx("Drops & anticipation", "Drops y próximos lanzamientos", "Дропы и ожидания")}
         </h2>
         <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
-          {ru ? "Даты — из публикаций изданий" : "Dates as reported by outlets"}
+          {tx("Dates as reported by outlets", "Fechas según los medios", "Даты — из публикаций изданий")}
         </div>
       </div>
       <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
-        {ru
-          ? "Ближайшие релизы, рестоки и raffle, о которых пишут кроссовочные и коллекционные издания. «Пишут N» — сколько независимых изданий освещают дроп: чем больше, тем выше ажиотаж."
-          : "Upcoming releases, restocks and raffles reported by sneaker and collectibles outlets. “N outlets” is how many independent outlets cover the drop — more means more hype."}
+        {tx(
+          "Upcoming releases, restocks and raffles reported by sneaker and collectibles outlets. “N outlets” is how many independent outlets cover the drop — more means more hype.",
+          "Próximos lanzamientos, restocks y sorteos de los que hablan los medios de sneakers y coleccionables. “N medios” indica cuántos medios independientes cubren el drop: cuantos más, más expectativa.",
+          "Ближайшие релизы, рестоки и raffle, о которых пишут кроссовочные и коллекционные издания. «Пишут N» — сколько независимых изданий освещают дроп: чем больше, тем выше ажиотаж."
+        )}
       </p>
       <div className="border-t-2 border-[#1a1a1a]">
         {upcoming.map((d) => {
-          const day = dropDay(d.date!, ru);
+          const day = dropDay(d.date!, lang);
           const hot = d.hype >= 3;
           return (
             <article key={d.key} className="grid grid-cols-[64px_1fr] md:grid-cols-[88px_72px_1fr_auto] gap-4 md:gap-6 py-5 border-b border-[#e5e7eb] items-center">
@@ -102,11 +99,11 @@ function DropsSection({ upcoming, expected, ru }: { upcoming: Drop[]; expected: 
               <div className="min-w-0">
                 <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
                   {kindLabel(d.kind)}
-                  {hot && <span className="ml-2 text-[#1a1a1a]">· {ru ? "Ажиотаж" : "Hype"}</span>}
+                  {hot && <span className="ml-2 text-[#1a1a1a]">· {tx("Hype", "Hype", "Ажиотаж")}</span>}
                 </div>
                 <h3 className="font-rr-editorial text-lg md:text-[22px] font-semibold leading-tight mt-0.5">{d.label}</h3>
                 <div className="mt-1 text-[12px] text-[#6b7280]">
-                  {ru ? `Пишут ${d.hype}: ` : `${d.hype} outlet${d.hype > 1 ? "s" : ""}: `}
+                  {tx(`${d.hype} outlet${d.hype > 1 ? "s" : ""}: `, `${d.hype} medio${d.hype > 1 ? "s" : ""}: `, `Пишут ${d.hype}: `)}
                   {d.sources.map((s, j) => (
                     <span key={`${s.name}-${j}`}>
                       {j > 0 && ", "}
@@ -121,7 +118,7 @@ function DropsSection({ upcoming, expected, ru }: { upcoming: Drop[]; expected: 
                 href={`/requests/new?model=${encodeURIComponent(d.label)}`}
                 className="col-span-2 md:col-span-1 justify-self-start md:justify-self-end font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#1a1a1a] px-4 py-2 hover:bg-[#1a1a1a] hover:text-white transition-colors whitespace-nowrap"
               >
-                {ru ? "Хочу достать →" : "I want this →"}
+                {tx("I want this →", "Lo quiero →", "Хочу достать →")}
               </Link>
             </article>
           );
@@ -130,14 +127,14 @@ function DropsSection({ upcoming, expected, ru }: { upcoming: Drop[]; expected: 
       {expected.length > 0 && (
         <div className="mt-6">
           <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] mb-2">
-            {ru ? "Ожидаются — точная дата пока не объявлена" : "Expected — exact date not announced yet"}
+            {tx("Expected — exact date not announced yet", "Se esperan: aún sin fecha exacta", "Ожидаются — точная дата пока не объявлена")}
           </div>
           <ul className="grid md:grid-cols-2 gap-x-10">
             {expected.map((d) => (
               <li key={d.key} className="py-2.5 border-b border-[#e5e7eb] flex items-baseline justify-between gap-4">
                 <span className="text-[15px] text-[#1a1a1a] truncate" title={d.sources[0]?.title}>{d.label}</span>
                 <span className="font-rr-mono text-[10px] uppercase tracking-[0.16em] text-[#6b7280] whitespace-nowrap">
-                  {periodLabel(d.period!, ru)} · {ru ? `пишут ${d.hype}` : `${d.hype} outl.`}
+                  {periodLabel(d.period!, lang)} · {tx(`${d.hype} outl.`, `${d.hype} medio${d.hype > 1 ? "s" : ""}`, `пишут ${d.hype}`)}
                 </span>
               </li>
             ))}
@@ -148,39 +145,40 @@ function DropsSection({ upcoming, expected, ru }: { upcoming: Drop[]; expected: 
   );
 }
 
-function BuyersSection({ ru }: { ru: boolean }) {
-  const niche = (n: string) =>
-    n === "sneakers" ? (ru ? "Кроссовки" : "Sneakers") : n === "watches" ? (ru ? "Часы" : "Watches") : "Luxury";
+function BuyersSection() {
+  const { tx, lang } = useLanguage();
   return (
     <section id="buyers" className="max-w-7xl mx-auto px-5 md:px-8 pt-12 md:pt-16">
       <div className="flex items-end justify-between gap-4 mb-2">
         <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
-          {ru ? "На кого смотрят байеры" : "Who buyers watch"}
+          {tx("Who buyers watch", "A quién siguen los compradores", "На кого смотрят байеры")}
         </h2>
         <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
-          {ru ? "Реселлеры · дилеры · коллекционеры" : "Resellers · dealers · collectors"}
+          {tx("Resellers · dealers · collectors", "Revendedores · distribuidores · coleccionistas", "Реселлеры · дилеры · коллекционеры")}
         </div>
       </div>
       <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
-        {ru
-          ? "Публичные аккаунты, по которым видно, что рынок берёт и почём. Каждый аккаунт сверен с публикацией о нём."
-          : "Public accounts that show what the market buys and for how much. Each one is checked against a published source."}
+        {tx(
+          "Public accounts that show what the market buys and for how much. Each one is checked against a published source.",
+          "Cuentas públicas que muestran qué compra el mercado y a qué precio. Cada una se verificó con una fuente publicada.",
+          "Публичные аккаунты, по которым видно, что рынок берёт и почём. Каждый аккаунт сверен с публикацией о нём."
+        )}
       </p>
       <div className="border-t-2 border-[#1a1a1a] grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10">
         {BUYERS.map((b) => (
           <article key={b.handle} className="py-5 border-b border-[#e5e7eb]">
             <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
-              {niche(b.niche)} · {b.city}
+              {categoryLabel(b.niche, lang)} · {b.city}
             </div>
             <h3 className="font-rr-editorial text-xl font-semibold leading-tight mt-1">{b.name}</h3>
-            <div className="text-[13px] text-[#1a1a1a] mt-0.5">{ru ? b.role.ru : b.role.en}</div>
-            <p className="text-[13px] text-[#4b5563] mt-2 leading-relaxed">{ru ? b.why.ru : b.why.en}</p>
+            <div className="text-[13px] text-[#1a1a1a] mt-0.5">{pick(lang, b.role)}</div>
+            <p className="text-[13px] text-[#4b5563] mt-2 leading-relaxed">{pick(lang, b.why)}</p>
             <div className="mt-3 flex items-center gap-4 text-[12px]">
               <a href={buyerUrl(b)} target="_blank" rel="noopener noreferrer" className="font-rr-mono uppercase tracking-[0.16em] text-[10px] border-b border-[#1a1a1a] pb-0.5">
                 @{b.handle} →
               </a>
               <a href={b.verifiedBy} target="_blank" rel="noopener noreferrer" className="text-[#9ca3af] hover:text-[#1a1a1a] underline decoration-[#e5e7eb]">
-                {ru ? "источник" : "source"}
+                {tx("source", "fuente", "источник")}
               </a>
             </div>
           </article>
@@ -190,26 +188,28 @@ function BuyersSection({ ru }: { ru: boolean }) {
   );
 }
 
-function TrendsSection({ trends, ru }: { trends: Trend[]; ru: boolean }) {
+function TrendsSection({ trends }: { trends: Trend[] }) {
+  const { tx, lang, t } = useLanguage();
   if (trends.length === 0) return null;
   return (
     <section className="max-w-7xl mx-auto px-5 md:px-8 pt-12 md:pt-16">
       <div className="flex items-end justify-between gap-4 mb-2">
         <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
-          {ru ? "О чём пишут знатоки" : "What the experts are writing about"}
+          {tx("What the experts are writing about", "De qué escriben los expertos", "О чём пишут знатоки")}
         </h2>
         <Link href="/edition" className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#1a1a1a] pb-2 border-b border-[#1a1a1a] whitespace-nowrap">
-          {ru ? "Утренний выпуск →" : "Morning Edition →"}
+          {t("ed_edition")} →
         </Link>
       </div>
       <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
-        {ru
-          ? "Тема попадает сюда, только если о ней независимо написали минимум два экспертных издания. Каталоги магазинов не считаются."
-          : "A topic appears here only when at least two independent expert outlets wrote about it. Shop catalogs do not count."}
+        {tx(
+          "A topic appears here only when at least two independent expert outlets wrote about it. Shop catalogs do not count.",
+          "Un tema aparece aquí solo si al menos dos medios expertos independientes escribieron sobre él. Los catálogos de tiendas no cuentan.",
+          "Тема попадает сюда, только если о ней независимо написали минимум два экспертных издания. Каталоги магазинов не считаются."
+        )}
       </p>
       <div className="border-t-2 border-[#1a1a1a] grid md:grid-cols-2 gap-x-10">
         {trends.map((tr, i) => {
-          const cat = CATEGORY_LABEL[tr.category];
           return (
             <article key={tr.key} className="grid grid-cols-[auto_1fr] gap-4 py-6 border-b border-[#e5e7eb] items-start">
               <div className="w-[88px] h-[88px] md:w-[104px] md:h-[104px] overflow-hidden bg-[#f3f4f6] flex items-center justify-center">
@@ -221,14 +221,14 @@ function TrendsSection({ trends, ru }: { trends: Trend[]; ru: boolean }) {
               </div>
               <div className="min-w-0">
                 <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
-                  {cat ? (ru ? cat.ru : cat.en) : tr.category} · {agoLabel(tr.latestAt, ru)}
+                  {categoryLabel(tr.category, lang)} · {agoLabel(tr.latestAt, tx)}
                 </div>
                 <h3 className="font-rr-editorial text-xl md:text-[24px] font-semibold leading-tight mt-1">
                   {tr.label}
                 </h3>
                 <div className="mt-2 text-[13px] text-[#6b7280]">
                   <span className="font-medium text-[#1a1a1a]">
-                    {ru ? `Пишут ${tr.sourceCount}:` : `${tr.sourceCount} outlets:`}
+                    {tx(`${tr.sourceCount} outlets:`, `${tr.sourceCount} medios:`, `Пишут ${tr.sourceCount}:`)}
                   </span>{" "}
                   {tr.mentions.map((m, j) => (
                     <span key={`${m.source}-${j}`}>
@@ -276,9 +276,14 @@ export function EditorialHome({
   tickerSignals: DerivedSignal[];
   openCount: number;
   proof: ProofItem[];
+  /** YYYY-MM-DD in Miami. */
   today: string;
 }) {
-  const { t, lang } = useLanguage();
+  const { t, tx, lang } = useLanguage();
+  const [ty, tm, td] = today.split("-").map(Number);
+  const todayLabel = new Date(Date.UTC(ty, tm - 1, td, 12)).toLocaleDateString(localeOf(lang), {
+    weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
   const router = useRouter();
   const [q, setQ] = useState("");
 
@@ -326,16 +331,19 @@ export function EditorialHome({
               <Link href="/now" className="border-b-2 border-[#1a1a1a] pb-1">
                 {t("ed_tab_discover")}
               </Link>
-              <span className="text-[#9ca3af] cursor-default" title="Soon">
+              <span className="text-[#9ca3af] cursor-default" title={tx("Soon", "Próximamente", "Скоро")}>
                 {t("ed_tab_local")}
               </span>
               <Link href="/earn" className="text-[#6b7280] hover:text-[#1a1a1a] pb-1">
                 {t("ed_tab_earn")}
               </Link>
             </nav>
-            <div className="flex items-center gap-2 font-rr-mono text-[11px] uppercase tracking-[0.18em]">
-              <span className="inline-block w-2 h-2 rounded-full bg-[#1a1a1a] animate-pulse" />
-              {t("ed_masthead_market")}
+            <div className="flex items-center gap-5">
+              <div className="hidden lg:flex items-center gap-2 font-rr-mono text-[11px] uppercase tracking-[0.18em]">
+                <span className="inline-block w-2 h-2 rounded-full bg-[#1a1a1a] animate-pulse" />
+                {t("ed_masthead_market")}
+              </div>
+              <LangSwitcher />
             </div>
           </div>
           <div className="sm:hidden flex items-center gap-6 pb-4 font-rr-mono text-[11px] uppercase tracking-[0.2em]">
@@ -347,9 +355,9 @@ export function EditorialHome({
               {t("ed_tab_earn")}
             </Link>
           </div>
-          <div className="border-t border-[#e5e7eb] py-2 flex items-center justify-between font-rr-mono text-[10px] uppercase tracking-[0.18em] text-[#6b7280]">
-            <span>{today}</span>
-            <Link href="/edition" className="hover:text-[#1a1a1a] underline decoration-[#d1d5db] underline-offset-4">
+          <div className="border-t border-[#e5e7eb] py-2 flex items-center justify-between gap-4 font-rr-mono text-[10px] uppercase tracking-[0.18em] text-[#6b7280]">
+            <span>{todayLabel}</span>
+            <Link href="/edition" className="whitespace-nowrap hover:text-[#1a1a1a] underline decoration-[#d1d5db] underline-offset-4">
               {t("ed_edition")} →
             </Link>
           </div>
@@ -384,7 +392,7 @@ export function EditorialHome({
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && ask()}
                 placeholder={t("ed_ask_placeholder")}
-                className="flex-1 bg-transparent text-lg md:text-xl placeholder:text-[#9ca3af] outline-none font-rr-sans"
+                className="min-w-0 flex-1 bg-transparent text-lg md:text-xl placeholder:text-[#9ca3af] outline-none font-rr-sans"
               />
               <button
                 onClick={ask}
@@ -469,13 +477,13 @@ export function EditorialHome({
       )}
 
       {/* DROPS & ANTICIPATION */}
-      <DropsSection upcoming={drops.upcoming} expected={drops.expected} ru={lang === "ru"} />
+      <DropsSection upcoming={drops.upcoming} expected={drops.expected} />
 
       {/* WHAT THE EXPERTS WRITE ABOUT */}
-      <TrendsSection trends={trends} ru={lang === "ru"} />
+      <TrendsSection trends={trends} />
 
       {/* WHO BUYERS WATCH */}
-      <BuyersSection ru={lang === "ru"} />
+      <BuyersSection />
 
       {/* WHAT IS MOVING NOW */}
       <section className="max-w-7xl mx-auto px-5 md:px-8 py-12 md:py-16">
@@ -505,7 +513,7 @@ export function EditorialHome({
                   )}
                   <div className="min-w-0">
                     <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
-                      {(s.categories?.[0] ?? s.kindLabel ?? "").toString().replace(/_/g, " ")}
+                      {categoryLabel((s.categories?.[0] ?? s.kindLabel ?? "").toString(), lang).replace(/_/g, " ")}
                     </div>
                     <h3 className="font-rr-editorial text-2xl md:text-[28px] font-semibold leading-tight mt-1.5">
                       <Link href={`/signals/${s.id}`} className="hover:underline">
@@ -515,7 +523,7 @@ export function EditorialHome({
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-2 text-[13px] text-[#6b7280]">
                       {s.retail != null && <span className="font-medium text-[#1a1a1a]">${s.retail}</span>}
                       <span className="font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#1a1a1a] text-[#6b7280] px-2 py-0.5">
-                        {String(s.status).toUpperCase()}
+                        {statusLabel(String(s.status), lang)}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-3 mt-3">
@@ -586,7 +594,7 @@ export function EditorialHome({
                   <div className="font-rr-mono text-[10px] uppercase tracking-[0.16em] text-[#6b7280] mt-1.5">
                     {[p.brand, p.model].filter(Boolean).join(" · ")}
                     {[p.brand, p.model].filter(Boolean).length > 0 ? " · " : ""}
-                    {new Date(p.updatedAt).toLocaleDateString()}
+                    {new Date(p.updatedAt).toLocaleDateString(localeOf(lang))}
                   </div>
                 </Link>
               ))}

@@ -158,7 +158,7 @@ export function MarketSnapshot({ signal, compact = false }: { signal: DerivedSig
         </div>
         <div className="bg-rr-well px-3 py-3.5">
           <div className="font-rr-mono text-[8.5px] uppercase tracking-[0.16em] text-rr-faint">{copy.liquidity}</div>
-          <div className="mt-1.5 text-sm font-semibold">{LIQUIDITY_LABEL[lang][signal.liquidity]}</div>
+          <div className="mt-1.5 text-sm font-semibold">{LIQUIDITY_LABEL[lang === "es" ? "en" : lang][signal.liquidity]}</div>
           <div className="mt-1 text-[10px] text-rr-faint">30d completed</div>
         </div>
       </>}
@@ -341,7 +341,7 @@ export function ActionRow({
         };
         const label =
           action === "buy" && status && statusCta[status]
-            ? statusCta[status][lang === "en" ? "en" : "ru"]
+            ? statusCta[status][lang !== "ru" ? "en" : "ru"]
             : hero
             ? actionLabels[action].full
             : actionLabels[action].short;

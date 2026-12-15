@@ -1,5 +1,6 @@
 import { createECDH, createHash, createHmac } from "crypto";
 import webpush from "web-push";
+import { localizeAlert } from "@/lib/labels";
 import { prisma } from "@/lib/prisma";
 
 export type BrowserPushSubscription = {
@@ -103,12 +104,14 @@ async function activeSubscriptions(userId: string): Promise<BrowserPushSubscript
 
 export async function sendPushToUser(userId: string, payload: PushPayload): Promise<{ sent: number; failed: number; configured: boolean }> {
   if (!configureWebPush()) return { sent: 0, failed: 0, configured: false };
+  // Every language travels with the push; the device shows its own (public/sw.js).
+  const message = JSON.stringify({ ...payload, i18n: localizeAlert(payload.title, payload.body) });
   const subscriptions = await activeSubscriptions(userId);
   let sent = 0;
   let failed = 0;
   await Promise.all(subscriptions.map(async (subscription) => {
     try {
-      await webpush.sendNotification(subscription, JSON.stringify(payload), { TTL: 60 * 60, urgency: "high" });
+      await webpush.sendNotification(subscription, message, { TTL: 60 * 60, urgency: "high" });
       sent += 1;
     } catch (error) {
       failed += 1;

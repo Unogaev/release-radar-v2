@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link"; import { useRouter } from "next/navigation";
 import { useLanguage, type DictKey } from "@/lib/i18n";
+import { localeOf } from "@/lib/lang";
+import { regionLabel } from "@/lib/regions";
 
 type Task = {
   id: string;
@@ -62,7 +64,7 @@ const inputCls =
 const labelCls = "text-xs uppercase tracking-wider text-rr-muted";
 
 export default function RequestDetailPage({ params }: { params: { id: string } }) {
-  const { t } = useLanguage(); const router = useRouter();
+  const { t, tx, lang } = useLanguage(); const router = useRouter();
   const [req, setReq] = useState<ClientRequest | null>(null);
   const [runnerName, setRunnerName] = useState("");
   const [runnerContact, setRunnerContact] = useState("");
@@ -128,7 +130,7 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <Link href="/earn" className="text-sm text-rr-accent">{t("req_back")}</Link><button onClick={deleteRequest} disabled={deleting} className={`text-xs disabled:opacity-50 mt-2 ${confirmingDelete ? "text-red-400 font-semibold" : "text-red-400/80 hover:text-red-400"}`}>{deleting ? "…" : confirmingDelete ? "Click again to confirm delete" : "Delete request"}</button>
+      <Link href="/earn" className="text-sm text-rr-accent">{t("req_back")}</Link><button onClick={deleteRequest} disabled={deleting} className={`text-xs disabled:opacity-50 mt-2 ${confirmingDelete ? "text-red-400 font-semibold" : "text-red-400/80 hover:text-red-400"}`}>{deleting ? "…" : confirmingDelete ? tx("Click again to confirm delete", "Haz clic otra vez para confirmar", "Нажмите ещё раз, чтобы удалить") : tx("Delete request", "Eliminar pedido", "Удалить запрос")}</button>
 
       <header>
         <h1 className="font-display text-2xl text-rr-text">{req.title}</h1>
@@ -146,14 +148,14 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
         {req.maxPriceUsd != null && <div className="text-rr-text-dim">{t("earn_budget")}: ${req.maxPriceUsd}</div>}
         {req.quantity != null && <div className="text-rr-text-dim">{t("req_f_qty")}: {req.quantity}</div>}
         {(req.region || req.zip) && (
-          <div className="text-rr-text-dim">{t("earn_location")}: {[req.region, req.zip].filter(Boolean).join(" ")}</div>
+          <div className="text-rr-text-dim">{t("earn_location")}: {[req.region && regionLabel(req.region, lang), req.zip].filter(Boolean).join(" ")}</div>
         )}
         {req.deadlineAt && (
-          <div className="text-rr-text-dim">{t("earn_deadline")}: {new Date(req.deadlineAt).toLocaleDateString()}</div>
+          <div className="text-rr-text-dim">{t("earn_deadline")}: {new Date(req.deadlineAt).toLocaleDateString(localeOf(lang))}</div>
         )}
         {req.notes && <div className="text-rr-text-dim whitespace-pre-wrap">{req.notes}</div>}
         {req.clientContact && <div className="text-rr-text-dim">{t("req_f_contact")}: {req.clientContact}</div>}
-        <div className="text-xs text-rr-muted">{t("req_created")}: {new Date(req.createdAt).toLocaleString()}</div>
+        <div className="text-xs text-rr-muted">{t("req_created")}: {new Date(req.createdAt).toLocaleString(localeOf(lang))}</div>
       </div>
 
       {req.status === "open" && (

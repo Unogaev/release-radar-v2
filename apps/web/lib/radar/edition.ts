@@ -13,21 +13,24 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { computeTrends, type Trend } from "@/lib/radar/trends";
 
+export type NoteText = { headline: string; body: string; buying: string };
+
 export type EditionNote = {
   key: string;
   category: string;
   imageUrl: string | null;
   sources: { name: string; url: string | null; title: string }[];
   sourceCount: number;
-  ru: { headline: string; body: string; buying: string };
-  en: { headline: string; body: string; buying: string };
+  ru: NoteText;
+  en: NoteText;
+  es: NoteText;
 };
 
 export type Edition = {
   dateKey: string; // YYYY-MM-DD in America/New_York
   generatedAt: string;
   written: boolean; // false = fallback without the writer
-  intro: { ru: string; en: string };
+  intro: { ru: string; en: string; es: string };
   notes: EditionNote[];
 };
 
@@ -62,24 +65,30 @@ function fallbackNote(t: Trend): EditionNote {
       body: `${t.sourceCount} independent outlets covered this in recent days: ${names}. Latest headline: “${title}”.`,
       buying: "Release date and where to buy are not confirmed yet.",
     },
+    es: {
+      headline: t.label,
+      body: `${t.sourceCount} medios independientes escribieron sobre esto en los últimos días: ${names}. Titular más reciente: “${title}”.`,
+      buying: "La fecha y el lugar de venta aún no están confirmados.",
+    },
   };
 }
 
 const WRITER_INSTRUCTIONS = `You are the editor of ALERTYY's Morning Edition, a short daily briefing for collectors, buyers and resellers of scarce releases (sneakers, watches, luxury, collectibles, tech, cars).
 
-For each topic you get the headlines that several independent expert outlets published. Write one short note per topic, in Russian and in English.
+For each topic you get the headlines that several independent expert outlets published. Write one short note per topic, in Russian, in English and in Spanish.
 
 Hard rules:
 - Use ONLY facts present in the given headlines. Never invent prices, dates, times, quantities, stores, raffles, resale values or specs.
 - "headline": the product or story named precisely, with the brand (e.g. "Greubel Forsey Nano Foudroyante in titanium"). Max 70 characters. No clickbait.
 - "body": 2–3 sentences. What it is and why connoisseurs are paying attention, as far as the headlines show. Plain, confident, no hype words ("insane", "must-have"), no emojis.
-- "buying": one sentence about availability ONLY if a headline states a release date, price, raffle or store; quote that fact. Otherwise exactly: RU "Дата и место продажи пока не подтверждены." / EN "Release date and where to buy are not confirmed yet."
+- "buying": one sentence about availability ONLY if a headline states a release date, price, raffle or store; quote that fact. Otherwise exactly: RU "Дата и место продажи пока не подтверждены." / EN "Release date and where to buy are not confirmed yet." / ES "La fecha y el lugar de venta aún no están confirmados."
 - Russian must read as natural Russian written by a person, not a translation. Keep brand and model names in Latin script.
-- "intro": one sentence for the whole issue, RU and EN, naming the 2–3 strongest topics.
+- Spanish must be neutral Latin American Spanish, natural and not word for word. Keep "drop", "restock" and "sneakers" as they are used by collectors.
+- "intro": one sentence for the whole issue, RU, EN and ES, naming the 2–3 strongest topics.
 
-Return JSON: {"intro":{"ru":"","en":""},"notes":[{"key":"","ru":{"headline":"","body":"","buying":""},"en":{"headline":"","body":"","buying":""}}]} with notes in the same order and with the same "key" values as the input.`;
+Return JSON: {"intro":{"ru":"","en":"","es":""},"notes":[{"key":"","ru":{"headline":"","body":"","buying":""},"en":{"headline":"","body":"","buying":""},"es":{"headline":"","body":"","buying":""}}]} with notes in the same order and with the same "key" values as the input.`;
 
-async function writeNotes(trends: Trend[]): Promise<{ intro: Edition["intro"]; notes: Map<string, Pick<EditionNote, "ru" | "en">> } | null> {
+async function writeNotes(trends: Trend[]): Promise<{ intro: Edition["intro"]; notes: Map<string, Pick<EditionNote, "ru" | "en" | "es">> } | null> {
   if (!process.env.OPENAI_API_KEY || trends.length === 0) return null;
   const input = trends.map((t) => ({
     key: t.key,
@@ -92,7 +101,7 @@ async function writeNotes(trends: Trend[]): Promise<{ intro: Edition["intro"]; n
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
       temperature: 0.3,
-      max_tokens: 3500,
+      max_tokens: 6000,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: WRITER_INSTRUCTIONS },
@@ -100,14 +109,14 @@ async function writeNotes(trends: Trend[]): Promise<{ intro: Edition["intro"]; n
       ],
     });
     const parsed = JSON.parse(completion.choices[0]?.message?.content ?? "{}");
-    const notes = new Map<string, Pick<EditionNote, "ru" | "en">>();
+    const notes = new Map<string, Pick<EditionNote, "ru" | "en" | "es">>();
     for (const n of Array.isArray(parsed.notes) ? parsed.notes : []) {
       const ok = (x: any) => x && typeof x.headline === "string" && typeof x.body === "string" && typeof x.buying === "string";
-      if (typeof n?.key === "string" && ok(n.ru) && ok(n.en)) notes.set(n.key, { ru: n.ru, en: n.en });
+      if (typeof n?.key === "string" && ok(n.ru) && ok(n.en)) notes.set(n.key, { ru: n.ru, en: n.en, es: ok(n.es) ? n.es : n.en });
     }
     const intro =
       parsed.intro && typeof parsed.intro.ru === "string" && typeof parsed.intro.en === "string"
-        ? { ru: parsed.intro.ru, en: parsed.intro.en }
+        ? { ru: parsed.intro.ru, en: parsed.intro.en, es: typeof parsed.intro.es === "string" ? parsed.intro.es : parsed.intro.en }
         : null;
     if (notes.size === 0 || !intro) return null;
     return { intro, notes };
@@ -123,7 +132,7 @@ async function buildEdition(dateKey: string): Promise<Edition> {
   const notes = trends.map((t) => {
     const base = fallbackNote(t);
     const w = written?.notes.get(t.key);
-    return w ? { ...base, ru: w.ru, en: w.en } : base;
+    return w ? { ...base, ru: w.ru, en: w.en, es: w.es } : base;
   });
   return {
     dateKey,
@@ -132,6 +141,7 @@ async function buildEdition(dateKey: string): Promise<Edition> {
     intro: written?.intro ?? {
       ru: "Темы, о которых за неделю независимо написали несколько экспертных изданий.",
       en: "Topics several independent expert outlets covered this week.",
+      es: "Temas que varios medios expertos independientes cubrieron esta semana.",
     },
     notes,
   };
@@ -140,7 +150,7 @@ async function buildEdition(dateKey: string): Promise<Edition> {
 /** One issue per Miami day; refreshed at most every 6 hours within the day. */
 export async function getEdition(): Promise<Edition> {
   const dateKey = miamiDateKey();
-  const cached = unstable_cache(() => buildEdition(dateKey), ["morning-edition", dateKey], {
+  const cached = unstable_cache(() => buildEdition(dateKey), ["morning-edition-3lang", dateKey], {
     revalidate: 6 * 3600,
     tags: ["morning-edition"],
   });

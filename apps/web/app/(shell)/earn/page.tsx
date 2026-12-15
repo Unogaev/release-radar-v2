@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/lib/i18n";
+import { REGIONS, regionLabel } from "@/lib/regions";
+import { localeOf } from "@/lib/lang";
 import { Briefcase } from "lucide-react";
 
 type Task = { id: string; status: string };
@@ -19,10 +21,10 @@ type ClientRequest = {
 };
 
 export default function EarnPage() {
-  const { t } = useLanguage();
+  const { t, tx, lang } = useLanguage();
   const [requests, setRequests] = useState<ClientRequest[] | null>(null);
   const [regionFilter, setRegionFilter] = useState<string>("all");
-  const regions = ["all", "Miami, USA", "France / EU", "Dubai, UAE", "Russia"];
+  const regions = ["all", ...REGIONS.map((r) => r.value)];
   const filtered = (requests ?? []).filter((r) => regionFilter === "all" || r.region === regionFilter);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function EarnPage() {
               onClick={() => setRegionFilter(rg)}
               className={`rounded-full px-4 py-2 text-xs font-semibold transition ${regionFilter === rg ? "bg-rr-text text-rr-bg" : "border border-rr-frame text-rr-muted hover:text-rr-text"}`}
             >
-              {rg === "all" ? "All regions" : rg}
+              {rg === "all" ? tx("All regions", "Todas las regiones", "Все регионы") : regionLabel(rg, lang)}
             </button>
           ))}
         </div>
@@ -99,10 +101,10 @@ export default function EarnPage() {
                   <span><span className="text-rr-muted">{t("earn_budget")}: </span>${r.maxPriceUsd}</span>
                 )}
                 {r.region && (
-                  <span className="inline-flex items-center rounded-full border border-rr-frame bg-rr-well px-2.5 py-0.5 font-medium text-rr-text">{r.region}</span>
+                  <span className="inline-flex items-center rounded-full border border-rr-frame bg-rr-well px-2.5 py-0.5 font-medium text-rr-text">{regionLabel(r.region, lang)}</span>
                 )}
                 {r.deadlineAt && (
-                  <span><span className="text-rr-muted">{t("earn_deadline")}: </span>{new Date(r.deadlineAt).toLocaleDateString()}</span>
+                  <span><span className="text-rr-muted">{t("earn_deadline")}: </span>{new Date(r.deadlineAt).toLocaleDateString(localeOf(lang))}</span>
                 )}
               </div>
               <div className="mt-3 text-xs font-medium text-rr-accent">{t("earn_view")} →</div>
@@ -112,7 +114,7 @@ export default function EarnPage() {
       )}
 
       {requests !== null && requests.length > 0 && filtered.length === 0 && (
-        <div className="text-sm text-rr-muted">No requests in this region yet.</div>
+        <div className="text-sm text-rr-muted">{tx("No requests in this region yet.", "Aún no hay pedidos en esta región.", "В этом регионе запросов пока нет.")}</div>
       )}
     </div>
   );

@@ -1,3 +1,6 @@
+import type { Metadata } from "next";
+import { makeTx } from "@/lib/lang";
+import { getServerLang } from "@/lib/serverLang";
 import "./globals.css";
 import { Inter, Manrope, IBM_Plex_Mono, Cormorant_Garamond, Noto_Sans_Arabic } from "next/font/google";
 import { SessionProviderWrapper } from "./SessionProviderWrapper";
@@ -40,15 +43,19 @@ const rrArabic = Noto_Sans_Arabic({
   display: "swap",
 });
 
-export const metadata = {
-  title: "Alertyy",
-  description: "Personal action-first release intelligence",
-  manifest: "/manifest.json",
-  icons: {
-    icon: "/icon-192.png",
-    apple: "/apple-touch-icon.png",
-  },
-};
+export function generateMetadata(): Metadata {
+  const tx = makeTx(getServerLang());
+  return {
+    title: "Alertyy",
+    description: tx(
+      "Scarce releases worldwide: what is dropping, where to get it, and who can buy it for you on the ground.",
+      "Lanzamientos difíciles de conseguir en todo el mundo: qué sale, dónde comprarlo y quién puede comprarlo por ti.",
+      "Редкие релизы по всему миру: что выходит, где это достать и кто выкупит для вас на месте."
+    ),
+    manifest: "/manifest.json",
+    icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  };
+}
 
 export const viewport = {
   themeColor: "#0a0a0c",
@@ -57,14 +64,15 @@ export const viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = getServerLang();
   return (
     <html
-      lang="ru"
+      lang={lang}
       className={`${inter.variable} ${rrSans.variable} ${rrDisplay.variable} ${rrMono.variable} ${rrEditorial.variable} ${rrArabic.variable}`}
     >
       <body className="app-shell font-sans min-h-screen">
         <SessionProviderWrapper>
-          <LanguageProvider>{children}</LanguageProvider>
+          <LanguageProvider initialLang={lang}>{children}</LanguageProvider>
         </SessionProviderWrapper>
       </body>
     </html>

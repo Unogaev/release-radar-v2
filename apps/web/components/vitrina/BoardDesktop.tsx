@@ -1,6 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLanguage } from "@/lib/i18n";
+import { ctaLabel } from "@/lib/labels";
+import { localeOf, makeTx, type Lang } from "@/lib/lang";
+import { timeAgo } from "@/lib/timeAgo";
 import { Badge } from "./Badge";
 import { Card } from "./Card";
 import { Countdown } from "./Countdown";
@@ -76,8 +80,8 @@ function ctaHrefOf(c: FeedCardData): string | undefined {
   return detailHref(c);
 }
 
-function ctaLabelOf(c: FeedCardData): string {
-  return ctaOf(cardInputOf(c)).label;
+function ctaLabelOf(c: FeedCardData, lang: Lang): string {
+  return ctaLabel(ctaOf(cardInputOf(c)).cta, lang);
 }
 
 type BadgeStatus = "buy" | "apply" | "prepare" | "client" | "watch" | "release" | "news";
@@ -90,16 +94,6 @@ function badgeStatusOf(c: FeedCardData): BadgeStatus {
   if (c.kind === "RELEASE") return "release";
   if (c.kind === "NEWS") return "news";
   return "watch";
-}
-
-function timeAgo(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `${h}h ago`;
-  return `${Math.floor(h / 24)}d ago`;
 }
 
 function fmtUsd(n: number): string {
@@ -115,9 +109,9 @@ function etDayKey(iso: string): string {
   }).format(new Date(iso));
 }
 
-function etDayLabel(key: string): string {
+function etDayLabel(key: string, lang: Lang): string {
   const [y, m, d] = key.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString("en-US", {
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString(localeOf(lang), {
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -125,9 +119,9 @@ function etDayLabel(key: string): string {
   });
 }
 
-function etTimeLabel(iso: string): string {
+function etTimeLabel(iso: string, lang: Lang): string {
   return (
-    new Date(iso).toLocaleTimeString("en-US", {
+    new Date(iso).toLocaleTimeString(localeOf(lang), {
       hour: "numeric",
       minute: "2-digit",
       timeZone: ET,
@@ -135,9 +129,9 @@ function etTimeLabel(iso: string): string {
   );
 }
 
-function etDateTimeLabel(iso: string): string {
+function etDateTimeLabel(iso: string, lang: Lang): string {
   return (
-    new Date(iso).toLocaleString("en-US", {
+    new Date(iso).toLocaleString(localeOf(lang), {
       month: "short",
       day: "numeric",
       hour: "numeric",
@@ -148,21 +142,25 @@ function etDateTimeLabel(iso: string): string {
 }
 
 /** "Why this one" — built only from real card fields, no invented claims. */
-function whyLineOf(c: FeedCardData): string | null {
+function whyLineOf(c: FeedCardData, lang: Lang): string | null {
+  const tx = makeTx(lang);
   const full = isFull(c);
   const facts: string[] = [];
   if (full && c.profitUsd != null) {
     facts.push(
-      `completed sales point to ${fmtUsd(c.profitUsd)} expected profit` +
-        (c.marginPct != null ? ` (${c.marginPct.toFixed(1)}% margin)` : ""),
+      tx(
+        `completed sales point to ${fmtUsd(c.profitUsd)} expected profit`,
+        `las ventas completadas apuntan a ${fmtUsd(c.profitUsd)} de ganancia`,
+        `по завершённым продажам ожидаемая прибыль ${fmtUsd(c.profitUsd)}`,
+      ) + (c.marginPct != null ? ` (${c.marginPct.toFixed(1)}%)` : ""),
     );
   }
-  if (c.kind === "ALERT") facts.push("flagged urgent");
-  if (c.launchAt) facts.push(`drops ${etDateTimeLabel(c.launchAt)}`);
-  if (!full && c.retailUsd != null) facts.push(`retail ${fmtUsd(c.retailUsd)}`);
-  if (c.store) facts.push(`at ${c.store}`);
-  const ago = timeAgo(c.checkedAt);
-  if (ago) facts.push(`checked ${ago}`);
+  if (c.kind === "ALERT") facts.push(tx("flagged urgent", "marcado como urgente", "отмечено как срочное"));
+  if (c.launchAt) facts.push(`${tx("drops", "sale", "старт")} ${etDateTimeLabel(c.launchAt, lang)}`);
+  if (!full && c.retailUsd != null) facts.push(`${tx("retail", "precio de tienda", "ритейл")} ${fmtUsd(c.retailUsd)}`);
+  if (c.store) facts.push(`${tx("at", "en", "магазин")} ${c.store}`);
+  const ago = timeAgo(c.checkedAt, tx);
+  if (ago) facts.push(`${tx("checked", "verificado", "проверено")} ${ago}`);
   return facts.length ? facts.join(" · ") : null;
 }
 
@@ -174,6 +172,7 @@ export function BoardDesktop({
   checkedAt?: string | null;
 }) {
   const { earn, urgent, releases, sold, watching, news } = sections;
+  const { lang, tx } = useLanguage();
   const [watchingOpen, setWatchingOpen] = useState(false);
 
   const pool = useMemo(
@@ -251,7 +250,7 @@ export function BoardDesktop({
   );
 
   const checkedLabel = checkedAt
-    ? new Date(checkedAt).toLocaleString("en-US", {
+    ? new Date(checkedAt).toLocaleString(localeOf(lang), {
         month: "short",
         day: "numeric",
         hour: "numeric",
@@ -303,21 +302,21 @@ export function BoardDesktop({
       <section className="mb-6 grid gap-3 lg:grid-cols-3">
         <Card className="p-5">
           <div className="text-[28px] font-bold tabular-nums text-[#1a1a1a]">
-            {urgent.length} urgent now
+            {urgent.length} {tx("urgent now", urgent.length === 1 ? "urgente ahora" : "urgentes ahora", "срочно сейчас")}
           </div>
           <div className="mt-1 text-[13px] text-[#6b7280]">
-            Restocks and price moves that close today
-            {checkedLabel ? ` — newest checked ${checkedLabel}` : ""}
+            {tx("Restocks and price moves that close today", "Restocks y cambios de precio que cierran hoy", "Рестоки и изменения цен на сегодня")}
+            {checkedLabel ? ` · ${tx("newest checked", "última verificación", "последняя проверка")} ${checkedLabel}` : ""}
           </div>
         </Card>
         {nextDrop && (
           <Card className="p-5">
-            <div className="text-[13px] font-semibold text-[#1a1a1a]">Next big drop</div>
+            <div className="text-[13px] font-semibold text-[#1a1a1a]">{tx("Next big drop", "Próximo gran drop", "Следующий крупный дроп")}</div>
             <div className="mt-2 line-clamp-2 text-[16px] font-semibold leading-snug text-[#1a1a1a]">
               {nextDrop.name}
             </div>
             <div className="mt-1 text-[13px] text-[#6b7280]">
-              {nextDrop.launchAt ? etDateTimeLabel(nextDrop.launchAt) : ""}
+              {nextDrop.launchAt ? etDateTimeLabel(nextDrop.launchAt, lang) : ""}
             </div>
             <div className="mt-2">
               {nextDrop.launchAt && <Countdown targetAt={nextDrop.launchAt} />}
@@ -328,7 +327,7 @@ export function BoardDesktop({
           {fullCards.length > 0 ? (
             <>
               <div className="text-[13px] font-semibold text-[#1a1a1a]">
-                Potential profit on the board
+                {tx("Potential profit on the board", "Ganancia potencial en el tablero", "Потенциальная прибыль на доске")}
               </div>
               <div
                 className="mt-2 text-[28px] font-bold tabular-nums"
@@ -337,16 +336,16 @@ export function BoardDesktop({
                 {fmtUsd(profitSum)}
               </div>
               <div className="mt-1 text-[13px] text-[#6b7280]">
-                across {fullCards.length} fully-priced opportunities
+                {tx(`across ${fullCards.length} fully-priced opportunities`, `en ${fullCards.length} oportunidades con datos completos`, `позиций с полными данными: ${fullCards.length}`)}
               </div>
             </>
           ) : (
             <>
               <div className="text-[28px] font-bold tabular-nums text-[#1a1a1a]">
-                {pricedCount} priced opportunities
+                {tx(`${pricedCount} priced opportunities`, `${pricedCount} oportunidades con precio`, `С ценой: ${pricedCount}`)}
               </div>
               <div className="mt-1 text-[13px] text-[#6b7280]">
-                Resale tracking is filling in — profit appears when completed sales land.
+                {tx("Resale tracking is filling in — profit appears when completed sales land.", "La ganancia aparecerá cuando haya ventas completadas.", "Прибыль появится, когда будут завершённые продажи.")}
               </div>
             </>
           )}
@@ -368,7 +367,7 @@ export function BoardDesktop({
                   />
                   {(isFull(hero) || hero.kind === "ALERT") && (
                     <div className="absolute left-4 top-4 rounded-full bg-[#1a1a1a] px-3 py-1 text-[12px] font-semibold text-white">
-                      #1 opportunity today
+                      {tx("#1 opportunity today", "Oportunidad n.º 1 de hoy", "Главная возможность дня")}
                     </div>
                   )}
                 </div>
@@ -396,20 +395,20 @@ export function BoardDesktop({
                     askFrom={hero.askFromUsd}
                   />
                 </div>
-                {whyLineOf(hero) && (
+                {whyLineOf(hero, lang) && (
                   <div className="mt-3 text-[13px] text-[#6b7280]">
-                    <span className="font-semibold text-[#1a1a1a]">Why this one: </span>
-                    {whyLineOf(hero)}
+                    <span className="font-semibold text-[#1a1a1a]">{tx("Why this one:", "Por qué este:", "Почему это:")} </span>
+                    {whyLineOf(hero, lang)}
                   </div>
                 )}
                 <div className="mt-4 max-w-[280px]">
-                  <CTAButton href={ctaHrefOf(hero)}>{ctaLabelOf(hero)}</CTAButton>
+                  <CTAButton href={ctaHrefOf(hero)}>{ctaLabelOf(hero, lang)}</CTAButton>
                 </div>
               </div>
             </Card>
           </div>
           <div className="lg:col-span-2">
-            <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">Top opportunities</h2>
+            <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">{tx("Top opportunities", "Mejores oportunidades", "Лучшие возможности")}</h2>
             <div className="flex flex-col gap-2">
               {topOpportunities.map((c, i) => (
                 <a
@@ -439,7 +438,7 @@ export function BoardDesktop({
                         className="block text-[12px] font-semibold tabular-nums"
                         style={{ color: tokens.color.accent }}
                       >
-                        {c.marginPct.toFixed(1)}% margin
+                        {c.marginPct.toFixed(1)}% {tx("margin", "de margen", "маржа")}
                       </span>
                     )}
                   </span>
@@ -458,7 +457,7 @@ export function BoardDesktop({
       {urgent.length > 0 && (
         <section className="mb-8">
           <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">
-            Urgent · {urgent.length}
+            {tx("Urgent", "Urgente", "Срочное")} · {urgent.length}
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             {urgentPhoto.map((c) => (
@@ -482,7 +481,7 @@ export function BoardDesktop({
                     </div>
                   )}
                   <div className="mt-2">
-                    <CTAButton href={ctaHrefOf(c)}>{ctaLabelOf(c)}</CTAButton>
+                    <CTAButton href={ctaHrefOf(c)}>{ctaLabelOf(c, lang)}</CTAButton>
                   </div>
                 </div>
               </Card>
@@ -490,7 +489,7 @@ export function BoardDesktop({
           </div>
           {urgentNoPhoto.length > 0 && (
             <div className="mt-3 text-[13px] text-[#6b7280]">
-              Also urgent, no photo yet:{" "}
+              {tx("Also urgent, no photo yet:", "También urgente, aún sin foto:", "Тоже срочно, пока без фото:")}{" "}
               {urgentNoPhoto.map((c, i) => (
                 <span key={c.id}>
                   {i > 0 && ", "}
@@ -499,7 +498,7 @@ export function BoardDesktop({
                     href={detailHref(c)}
                     className="font-medium text-[#1a1a1a] underline"
                   >
-                    Watch
+                    {ctaLabel("watch", lang)}
                   </a>
                 </span>
               ))}
@@ -511,7 +510,7 @@ export function BoardDesktop({
       {/* 4. Releases timeline */}
       {dayGroups.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">Upcoming releases</h2>
+          <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">{tx("Upcoming releases", "Próximos lanzamientos", "Ближайшие релизы")}</h2>
           <div className="flex gap-3 overflow-x-auto pb-2">
             {dayGroups.map(([key, list]) => (
               <div
@@ -519,13 +518,13 @@ export function BoardDesktop({
                 className="w-[240px] shrink-0 rounded-[16px] border border-[#e5e7eb] bg-white p-4"
               >
                 <div className="text-[13px] font-semibold text-[#1a1a1a]">
-                  {etDayLabel(key)}
+                  {etDayLabel(key, lang)}
                 </div>
                 <div className="mt-3 flex flex-col gap-3">
                   {list.slice(0, 3).map((c) => (
                     <div key={c.id}>
                       <div className="text-[12px] font-semibold tabular-nums text-[#6b7280]">
-                        {c.launchAt ? etTimeLabel(c.launchAt) : ""}
+                        {c.launchAt ? etTimeLabel(c.launchAt, lang) : ""}
                       </div>
                       <a
                         href={detailHref(c)}
@@ -534,7 +533,7 @@ export function BoardDesktop({
                         {c.name}
                       </a>
                       <div className="mt-1.5">
-                        <CTAButton href="/calendar">Remind</CTAButton>
+                        <CTAButton href="/calendar">{ctaLabel("remind", lang)}</CTAButton>
                       </div>
                     </div>
                   ))}
@@ -549,7 +548,7 @@ export function BoardDesktop({
       {sold.length > 0 && (
         <section className="mb-8">
           <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">
-            Sold — real flips · {sold.length}
+            {tx("Sold — real flips", "Vendido: reventas reales", "Продано — реальные сделки")} · {sold.length}
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-5">
             {sold.map((c) => (
@@ -564,13 +563,13 @@ export function BoardDesktop({
         <section className="mb-8">
           <div className="mb-3 flex items-center justify-between rounded-[16px] border border-[#e5e7eb] bg-white px-4 py-3">
             <h2 className="text-[14px] font-semibold text-[#1a1a1a]">
-              Watching · {watching.length} signals
+              {tx("Watching", "En seguimiento", "Наблюдаем")} · {watching.length}
             </h2>
             <button
               onClick={() => setWatchingOpen((v) => !v)}
               className="rounded-full border border-[#e5e7eb] bg-white px-4 py-1.5 text-[13px] font-medium text-[#1a1a1a]"
             >
-              {watchingOpen ? "Hide" : "Show"}
+              {watchingOpen ? tx("Hide", "Ocultar", "Скрыть") : tx("Show", "Mostrar", "Показать")}
             </button>
           </div>
           {watchingOpen && (
@@ -586,7 +585,7 @@ export function BoardDesktop({
       {/* 7. News */}
       {news.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">News · {news.length}</h2>
+          <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">{tx("News", "Noticias", "Новости")} · {news.length}</h2>
           <div className="overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-white">
             {news.map((c) => (
               <ListRow
@@ -600,7 +599,7 @@ export function BoardDesktop({
                       href={c.sourceUrl}
                       className="text-[13px] font-medium text-[#1a1a1a] underline"
                     >
-                      Read
+                      {tx("Read", "Leer", "Читать")}
                     </a>
                   ) : undefined
                 }

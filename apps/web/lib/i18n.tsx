@@ -1,7 +1,9 @@
 "use client";
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { isUiLang, LANG_COOKIE, makeTx, type Lang, type Tx } from "./lang";
 
-export type Lang = "en" | "ru" | "ar";
+export type { Lang } from "./lang";
 export type Market = "us" | "ae" | "ru";
 
 export const MARKET_META = {
@@ -309,6 +311,211 @@ const dict = {
     stale_desc: "Цены и наличие могли измениться с момента снимка.",
     stale_refresh: "Обновить",
   },
+  es: {
+    search_placeholder: "Busca por producto, SKU, marca o tienda...",
+    scan_never: "Aún no se ha hecho ningún escaneo",
+    scan_at: "Escaneo: ",
+    run_scan: "Escanear",
+    refresh_status: "Actualizar estado",
+    sign_out: "Cerrar sesión",
+    add_signal: "Agregar señal (manual)",
+    nav_command_center: "Centro de control",
+    nav_live_signals: "Señales en vivo",
+    nav_upcoming: "Próximamente",
+    nav_calendar: "Calendario",
+    nav_news: "Noticias",
+    nav_market: "Mercado",
+    nav_sources: "Fuentes",
+    nav_logs: "Registros",
+    nav_purchases: "Compras",
+    nav_clients: "Clientes",
+    nav_settings: "Ajustes",
+
+    nav_menu: "← Menú",
+    feed_profit: "Ganancia en el feed",
+    active_signals_suffix: "señales activas · se actualiza cada 60 s",
+    rest_of_feed: "resto del feed",
+    signals_suffix: "señales",
+
+    filter_now: "Ahora",
+    filter_soon: "Pronto",
+    filter_restock: "Restock",
+    filter_trend: "Tendencias",
+    filter_clearance: "Liquidación",
+    filter_watches: "Relojes",
+    filter_tech: "Tecnología",
+    filter_sneakers: "Sneakers",
+    filter_cars: "Autos",
+
+    nav_earn: "Ganar",
+    earn_title: "Gana dinero",
+    earn_subtitle: "Pedidos abiertos de compradores. Acepta un encargo, complétalo, sube el comprobante y cobra.",
+    earn_empty_title: "Aún no hay pedidos abiertos",
+    earn_empty_text: "Cuando un comprador publique un pedido, aparecerá aquí. Solo encargos reales, nunca inventados.",
+    earn_view: "Ver detalles",
+    earn_budget: "Presupuesto",
+    earn_location: "Ubicación",
+    earn_deadline: "Fecha límite",
+    earn_posted: "Publicado",
+    req_new_title: "Encuentra un runner",
+    req_new_subtitle: "Describe lo que buscas. Un runner local verá tu pedido y podrá aceptarlo.",
+    req_f_title: "¿Qué necesitas?",
+    req_f_title_ph: "p. ej. Nike Air Force 1 '07 White, talla 10 US",
+    req_f_brand: "Marca",
+    req_f_model: "Modelo",
+    req_f_sku: "SKU / referencia",
+    req_f_budget: "Precio máximo (USD)",
+    req_f_qty: "Cantidad",
+    req_f_region: "Región",
+    req_f_region_ph: "p. ej. US-FL, Miami",
+    req_f_zip: "Código postal",
+    req_f_deadline: "Fecha límite",
+    req_f_notes: "Notas",
+    req_f_notes_ph: "Talla, color, tiendas preferidas: todo lo que el runner deba saber",
+    req_f_name: "Tu nombre",
+    req_f_contact: "Contacto (teléfono / Telegram / email)",
+    req_f_submit: "Publicar pedido",
+    req_f_sending: "Publicando…",
+    req_f_error: "No se pudo publicar el pedido. Inténtalo de nuevo.",
+    req_back: "← Todos los pedidos",
+    req_status: "Estado",
+    req_created: "Creado",
+    req_accept_title: "Aceptar este encargo",
+    req_accept_btn: "Aceptar encargo",
+    req_accepting: "Aceptando…",
+    req_runner_name: "Tu nombre",
+    req_runner_contact: "Contacto",
+    req_runner_fee: "Tu tarifa (USD)",
+    req_task: "Encargo",
+    req_proof_title: "Comprobante de entrega",
+    req_receipt_url: "URL del recibo / foto",
+    req_receipt_amount: "Monto pagado (USD)",
+    req_save_proof: "Guardar comprobante",
+    req_saving: "Guardando…",
+    req_advance_sourcing: "Marcar: buscando",
+    req_advance_purchased: "Marcar: comprado",
+    req_advance_delivered: "Marcar: entregado",
+    req_cancel_task: "Cancelar encargo",
+    st_open: "Abierto",
+    st_matched: "Runner encontrado",
+    st_in_progress: "En curso",
+    st_fulfilled: "Completado",
+    st_cancelled: "Cancelado",
+    ts_offered: "Ofrecido",
+    ts_accepted: "Aceptado",
+    ts_sourcing: "Buscando",
+    ts_purchased: "Comprado",
+    ts_delivered: "Entregado",
+    ts_failed: "Fallido",
+    ts_cancelled: "Cancelado",
+
+    home_kicker: "Marketplace global de acceso",
+    home_headline: "No tienes que estar allí para comprar allí.",
+    home_sub: "Alertyy detecta lanzamientos difíciles de conseguir (sneakers, tecnología, lujo, coleccionables) y te conecta con un runner local que puede comprarlos.",
+    ask_placeholder: "¿Qué estás buscando?",
+    ask_button: "Pregunta a Alertyy",
+    ask_hint: "En la siguiente pantalla puedes pegar un enlace o subir una foto: identificaremos el producto.",
+    home_signals_kicker: "Descubrir",
+    home_signals_title: "Ahora en el radar",
+    home_signals_empty: "No hay señales activas en este momento. El radar sigue atento.",
+    home_signals_all: "Ver todas las señales",
+    home_how_kicker: "Cómo funciona",
+    home_how_1t: "Encuentra",
+    home_how_1d: "El radar sigue drops, restocks y cambios de precio en sus fuentes, antes que los demás.",
+    home_how_2t: "Decide",
+    home_how_2d: "Solo datos reales: precio de tienda, reventa, demanda y fechas límite. Sin cifras inventadas.",
+    home_how_3t: "Consíguelo",
+    home_how_3d: "Cómpralo tú, o encuentra un runner local que ya está allí.",
+    home_earn_kicker: "Gana dinero",
+    home_earn_title: "¿Sin Pro? Gana con Alertyy.",
+    home_earn_open_label: "Pedidos de compradores abiertos ahora:",
+    home_earn_empty: "Cómo funciona: un comprador publica un pedido con presupuesto → tomas el encargo en tu ciudad y acuerdan las condiciones → compras con el dinero del comprador, subes el recibo y cobras por tu trabajo. Aún no hay pedidos abiertos; los reales aparecerán aquí.",
+    home_earn_cta: "Ver encargos",
+    home_proof_kicker: "Comprobantes",
+    home_proof_title: "Pruebas, no promesas",
+    home_proof_sub: "Completado recientemente con runners.",
+    ed_tab_discover: "Descubrir",
+    ed_tab_local: "Local",
+    ed_tab_earn: "Ganar",
+    ed_edition: "Edición matutina",
+    ed_access_kicker: "01 / Acceso",
+    ed_tagline_a: "Encuentra.",
+    ed_tagline_b: "Decide.",
+    ed_tagline_c: "Consíguelo.",
+    ed_tagline_sub: "Información global de productos, conectada con personas que están en el lugar.",
+    ed_ask_kicker: "Pregunta a Alertyy",
+    ed_ask_headline: "¿Qué estás buscando?",
+    ed_ask_placeholder: "Producto, enlace o captura…",
+    ed_find_it: "Buscar",
+    ed_paste: "Pegar enlace",
+    ed_upload: "Subir foto",
+    ed_describe: "Describirlo",
+    ed_desk: "Mesa de acceso",
+    ed_desk_market: "Mercado",
+    ed_desk_market_v: "Miami / Sur de Florida",
+    ed_desk_network: "Red",
+    ed_desk_network_building: "Sumando encargos reales",
+    ed_desk_network_open: "pedidos abiertos",
+    ed_desk_rule: "Regla",
+    ed_desk_rule_v: "Verificado o claramente marcado",
+    ed_create_request: "Crear pedido",
+    ed_im_here: "Estoy aquí: ganar",
+    ed_moving_kicker: "Recién llegado a las boutiques",
+    ed_moving_title: "Nuevo en boutiques",
+    ed_moving_empty: "Nada nuevo por ahora. Seguimos atentos.",
+    ed_open: "Abrir",
+    ed_footer_tag: "La escasez, documentada.",
+    ed_masthead_market: "Mercado Miami",
+
+    kind_now: "Ahora",
+    kind_soon: "Pronto",
+    kind_verify: "Verificar",
+    kind_client: "Cliente",
+
+    why_heading: "Por qué lo marcó el radar",
+
+    label_cost: "Costo",
+    label_resale: "Reventa",
+    label_net_profit: "Ganancia neta",
+    label_margin: "Margen",
+    label_time_to_launch: "Falta para el lanzamiento",
+    label_launch_datetime: "Fecha de lanzamiento",
+    checked_recently: "verificado hace poco",
+    countdown_started: "YA EMPEZÓ",
+    ref_sku_ref: "REF",
+    ref_sku_sku: "SKU",
+    photo_not_found: "Foto no encontrada",
+
+    action_buy: "Comprar",
+    action_source_full: "Abrir fuente",
+    action_source_short: "Fuente",
+    action_calendar: "Agregar al calendario",
+    action_publish_full: "Crear publicación",
+    action_publish_short: "Publicar",
+
+    empty_category_prefix: "Categoría “",
+    empty_category_suffix: "”",
+    empty_scan_done: "Escaneo completado",
+    empty_title_filtered: "No hay señales en esta categoría ahora",
+    empty_title_all: "El radar no encontró señales en el último ciclo",
+    empty_desc_filtered:
+      "Ningún artículo cumple las condiciones de margen y disponibilidad. Las señales aparecerán tras la próxima revisión de fuentes.",
+    empty_desc_all:
+      "Todos los artículos se descartaron por margen, disponibilidad o fiabilidad de la fuente.",
+    empty_next_scan_prefix: " Próximo escaneo a las ",
+    empty_reset_button: "Volver a “Ahora”",
+
+    error_unavailable: "Feed no disponible",
+    error_title: "No se pudieron cargar las señales",
+    error_default_reason: "Las fuentes no respondieron a tiempo.",
+    error_desc_suffix:
+      " Los precios y la disponibilidad pueden haber cambiado: verifica la fuente antes de comprar.",
+    error_retry: "Reintentar",
+
+    stale_data_from_prefix: "Datos de ",
+    stale_desc: "Los precios y la disponibilidad pueden haber cambiado desde esta captura.",
+    stale_refresh: "Actualizar",
+  },
   ar: {
     search_placeholder: "ابحث عن منتج أو SKU أو علامة أو متجر...",
     scan_never: "لم يبدأ الفحص بعد", scan_at: "الفحص: ", run_scan: "تشغيل الفحص", refresh_status: "تحديث الحالة", sign_out: "تسجيل الخروج", add_signal: "إضافة إشارة يدوياً",
@@ -334,21 +541,50 @@ interface Ctx {
   setMarket: (market: Market) => void;
   marketMeta: (typeof MARKET_META)[Market];
   t: (key: DictKey) => string;
+  /** Inline text: tx(english, spanish, russian). */
+  tx: Tx;
 }
 
 const LanguageContext = createContext<Ctx | null>(null);
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("ru");
+function saveLang(l: Lang) {
+  document.cookie = `${LANG_COOKIE}=${l}; path=/; max-age=31536000; samesite=lax`;
+  try {
+    window.localStorage.setItem("rr_lang", l);
+  } catch {}
+  shareLangWithPush(l);
+}
+
+/** The service worker cannot read cookies, so it finds the language in a cache. */
+function shareLangWithPush(l: Lang) {
+  try {
+    void window.caches?.open("alertyy-prefs").then((c) => c.put("/__lang", new Response(l))).catch(() => {});
+  } catch {}
+}
+
+export function LanguageProvider({ children, initialLang = "en" }: { children: ReactNode; initialLang?: Lang }) {
+  const router = useRouter();
+  const [lang, setLangState] = useState<Lang>(initialLang);
   const [market, setMarketState] = useState<Market>("us");
 
   useEffect(() => {
+    let active: Lang = initialLang;
     try {
+      // A choice made before the cookie existed lives only in localStorage.
       const saved = window.localStorage.getItem("rr_lang");
-      if (saved === "en" || saved === "ru" || saved === "ar") setLangState(saved);
+      const hasCookie = document.cookie.split("; ").some((c) => c.startsWith(`${LANG_COOKIE}=`));
+      if (!hasCookie && isUiLang(saved)) {
+        active = saved;
+        setLangState(saved);
+        saveLang(saved);
+        if (saved !== initialLang) router.refresh();
+      }
       const savedMarket = window.localStorage.getItem("rr_market");
       if (savedMarket === "us" || savedMarket === "ae" || savedMarket === "ru") setMarketState(savedMarket);
     } catch {}
+    shareLangWithPush(active);
+    // Runs once: later changes go through setLang.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -358,9 +594,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   const setLang = (l: Lang) => {
     setLangState(l);
-    try {
-      window.localStorage.setItem("rr_lang", l);
-    } catch {}
+    saveLang(l);
+    // Server-rendered pages read the cookie, so fetch them again.
+    router.refresh();
   };
 
   const setMarket = (value: Market) => {
@@ -369,9 +605,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   };
 
   const t = (key: DictKey) => dict[lang][key];
+  const tx = useMemo(() => makeTx(lang), [lang]);
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang, market, setMarket, marketMeta: MARKET_META[market], t }}>
+    <LanguageContext.Provider value={{ lang, setLang, market, setMarket, marketMeta: MARKET_META[market], t, tx }}>
       {children}
     </LanguageContext.Provider>
   );

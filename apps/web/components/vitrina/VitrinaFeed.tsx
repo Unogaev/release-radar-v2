@@ -8,6 +8,8 @@ import { ListRow } from "./ListRow";
 import { BoardDesktop } from "./BoardDesktop";
 import { completenessOf } from "@/lib/radar/cardViewModel";
 import { SearchX } from "lucide-react";
+import { useLanguage } from "@/lib/i18n";
+import { pick } from "@/lib/lang";
 
 export interface VitrinaFeedInput {
   cards: FeedCardData[];
@@ -16,12 +18,12 @@ export interface VitrinaFeedInput {
 }
 
 const FILTERS = [
-  { key: "all", label: "All" },
-  { key: "earn", label: "Earn" },
-  { key: "urgent", label: "Urgent" },
-  { key: "releases", label: "Releases" },
-  { key: "restocks", label: "Restocks" },
-  { key: "news", label: "News" },
+  { key: "all", label: { en: "All", es: "Todo", ru: "Всё" } },
+  { key: "earn", label: { en: "Earn", es: "Ganancia", ru: "Заработок" } },
+  { key: "urgent", label: { en: "Urgent", es: "Urgente", ru: "Срочное" } },
+  { key: "releases", label: { en: "Releases", es: "Lanzamientos", ru: "Релизы" } },
+  { key: "restocks", label: { en: "Restocks", es: "Restocks", ru: "Рестоки" } },
+  { key: "news", label: { en: "News", es: "Noticias", ru: "Новости" } },
 ] as const;
 
 type FilterKey = (typeof FILTERS)[number]["key"];
@@ -111,6 +113,7 @@ function dedupeByIdOrProduct(list: FeedCardData[]): FeedCardData[] {
 }
 
 export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
+  const { lang, tx } = useLanguage();
   const [filter, setFilter] = useState<FilterKey>("all");
 
   // The header's urgent pill links to /now?filter=urgent — honor the
@@ -164,7 +167,7 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
       case "restocks":
         return dedupeByIdOrProduct(
           cards.filter(
-            (c) => c.kind === "SIGNAL" || (c.name ?? "").toLowerCase().includes("restock"),
+            (c) => c.kind === "SIGNAL" || /restock|ресток/i.test(c.name ?? ""),
           ),
         );
       case "news":
@@ -179,13 +182,13 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
   const emptyFiltered = (
     <EmptyState
       icon={<SearchX size={32} />}
-      title="Nothing in this category yet."
+      title={tx("Nothing in this category yet.", "Aún no hay nada en esta categoría.", "В этой категории пока пусто.")}
       action={
         <button
           onClick={() => setFilter("all")}
           className="rounded-full bg-[#1a1a1a] px-4 py-2 text-[13px] font-medium text-white"
         >
-          Show all
+          {tx("Show all", "Ver todo", "Показать всё")}
         </button>
       }
     />
@@ -208,7 +211,7 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
   const renderNewsSection = (list: FeedCardData[]) =>
     list.length === 0 ? null : (
       <section className="mb-8" key="News">
-        <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">News · {list.length}</h2>
+        <h2 className="mb-3 text-[14px] font-semibold text-[#1a1a1a]">{tx("News", "Noticias", "Новости")} · {list.length}</h2>
         <div className="overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-white">
           {list.map((c) => (
             <ListRow
@@ -219,7 +222,7 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
               action={
                 c.sourceUrl ? (
                   <a href={c.sourceUrl} className="text-[13px] font-medium text-[#1a1a1a] underline">
-                    Read
+                    {tx("Read", "Leer", "Читать")}
                   </a>
                 ) : undefined
               }
@@ -242,7 +245,7 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
                 : "border border-[#e5e7eb] bg-white text-[#6b7280]"
             }`}
           >
-            {f.label}
+            {pick(lang, f.label)}
           </button>
         ))}
       </div>
@@ -250,20 +253,20 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
       {cards.length === 0 ? (
         <EmptyState
           icon={<SearchX size={32} />}
-          title="No signals right now. New drops appear here as sources update."
+          title={tx("No signals right now. New drops appear here as sources update.", "No hay señales ahora. Los nuevos drops aparecerán cuando se actualicen las fuentes.", "Сейчас сигналов нет. Новые дропы появятся после обновления источников.")}
         />
       ) : filter === "earn" ? (
         sections.earn.length === 0 ? (
           emptyFiltered
         ) : (
-          renderCardSection("Earn now", sections.earn)
+          renderCardSection(tx("Earn now", "Gana ahora", "Заработать сейчас"), sections.earn)
         )
       ) : filter === "news" ? (
         sections.sold.length === 0 && sections.news.length === 0 ? (
           emptyFiltered
         ) : (
           <>
-            {renderCardSection("Sold — real flips", sections.sold)}
+            {renderCardSection(tx("Sold — real flips", "Vendido: reventas reales", "Продано — реальные сделки"), sections.sold)}
             {renderNewsSection(sections.news)}
           </>
         )
@@ -284,11 +287,11 @@ export function VitrinaFeed({ cards, checkedAt }: VitrinaFeedInput) {
             <BoardDesktop sections={sections} checkedAt={checkedAt ?? null} />
           </div>
           <div className="lg:hidden">
-            {renderCardSection("Earn now", sections.earn)}
-            {renderCardSection("Urgent", sections.urgent, URGENT_GRID)}
-            {renderCardSection("Upcoming releases", sections.releases)}
-            {renderCardSection("Sold — real flips", sections.sold)}
-            {renderCardSection("Watching", sections.watching)}
+            {renderCardSection(tx("Earn now", "Gana ahora", "Заработать сейчас"), sections.earn)}
+            {renderCardSection(tx("Urgent", "Urgente", "Срочное"), sections.urgent, URGENT_GRID)}
+            {renderCardSection(tx("Upcoming releases", "Próximos lanzamientos", "Ближайшие релизы"), sections.releases)}
+            {renderCardSection(tx("Sold — real flips", "Vendido: reventas reales", "Продано — реальные сделки"), sections.sold)}
+            {renderCardSection(tx("Watching", "En seguimiento", "Наблюдаем"), sections.watching)}
             {renderNewsSection(sections.news)}
           </div>
         </>

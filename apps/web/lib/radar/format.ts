@@ -22,14 +22,14 @@ export function countdownLabel(secondsLeft: number): string {
   return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
 }
 
-export function checkedLabel(checkedAt: string, now: number, lang: "en" | "ru" | "ar" = "ru"): string {
+export function checkedLabel(checkedAt: string, now: number, lang: "en" | "es" | "ru" | "ar" = "ru"): string {
   const ms = Math.max(0, now - new Date(checkedAt).getTime());
   const min = Math.round(ms / 60000);
   const hours = Math.floor(min / 60);
   const days = Math.floor(hours / 24);
   const date = new Date(checkedAt);
 
-  if (lang === "en") {
+  if (lang === "en" || lang === "es") {
     if (min < 1) return "checked just now";
     if (min < 60) return `checked ${min} min ago`;
     if (hours < 24) return `checked ${hours}h ago`;

@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Search, Bell, RefreshCw, Languages } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
+import { localeOf, UI_LANGS } from "@/lib/lang";
 
 interface RadarHealth {
   ok: boolean;
@@ -74,7 +75,7 @@ export function TopBar() {
         <span className="hidden lg:inline text-[11px] text-rr-muted tabular-nums">
           {stats?.lastScanAt
             ? `${t("scan_at")}${new Date(stats.lastScanAt).toLocaleString(
-                lang === "ar" ? "ar-AE" : lang === "ru" ? "ru-RU" : "en-US",
+                localeOf(lang),
                 { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", timeZone: marketMeta.timeZone }
               )}`
             : t("scan_never")}
@@ -94,7 +95,7 @@ export function TopBar() {
         <label className="inline-flex items-center gap-1.5 rounded-lg border border-rr-frame px-2 py-1 text-xs text-rr-text-dim">
           <Languages size={13} />
           <select aria-label="Language" value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} className="bg-transparent font-semibold outline-none">
-            <option value="en">EN</option><option value="ru">RU</option><option value="ar">العربية</option>
+            {UI_LANGS.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
           </select>
         </label>
         <select aria-label="Market" value={market} onChange={(e) => setMarket(e.target.value as typeof market)} className="rounded-lg border border-rr-frame bg-rr-bg px-2 py-1.5 text-xs font-semibold text-rr-text-dim outline-none">

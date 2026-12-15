@@ -41,8 +41,8 @@ export function SignalCard({
   const isLiveConfirmed = signal.status === "buy" && signal.ctaConfirmed;
   const rawCountdown = left === null ? "—" : countdownLabel(left);
   const countdown = rawCountdown === "LIVE" && !isLiveConfirmed ? t("countdown_started") : rawCountdown;
-  const why = lang === "en" ? signal.whyEn : signal.why;
-  const factors = lang === "en" ? signal.factorsEn : signal.factors;
+  const why = lang !== "ru" ? signal.whyEn : signal.why;
+  const factors = lang !== "ru" ? signal.factorsEn : signal.factors;
 
   return (
     <article className="flex flex-col self-start overflow-hidden rounded-[24px] border border-rr-frame bg-rr-surface shadow-[0_24px_70px_rgba(0,0,0,.24)] transition hover:-translate-y-0.5 hover:border-rr-accent/25 hover:bg-rr-surface-hi">

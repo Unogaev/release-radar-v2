@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LangSwitcher } from "@/components/LangSwitcher";
+import { useLanguage } from "@/lib/i18n";
+import { alertBody, alertTitle } from "@/lib/labels";
 
 interface AlertItem {
   id: string;
@@ -20,6 +23,7 @@ function vapidKeyToBuffer(value: string): ArrayBuffer {
 }
 
 export default function NotificationsPage() {
+  const { lang, tx } = useLanguage();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [loading, setLoading] = useState(false);
@@ -65,14 +69,14 @@ export default function NotificationsPage() {
         if (deliveredRef.current.has(item.id)) continue;
         deliveredRef.current.add(item.id);
         try {
-          new Notification(item.title, { body: item.body });
+          new Notification(alertTitle(item.title, lang), { body: alertBody(item.body, lang) });
         } catch {
           // Notification constructor can throw in some contexts (e.g. no permission); ignore.
         }
         markRead(item.id);
       }
     },
-    [permission, markRead]
+    [permission, markRead, lang]
   );
 
   useEffect(() => {
@@ -91,7 +95,7 @@ export default function NotificationsPage() {
 
   const requestPermission = async () => {
     if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
-      setTestMessage("Этот браузер не поддерживает Web Push.");
+      setTestMessage(tx("This browser does not support Web Push.", "Este navegador no admite Web Push.", "Этот браузер не поддерживает Web Push."));
       return;
     }
     const result = await Notification.requestPermission();
@@ -104,7 +108,7 @@ export default function NotificationsPage() {
       const keyData = await keyResponse.json();
       if (!keyData.configured || !keyData.publicKey) {
         setPushConfigured(false);
-        setTestMessage("Серверный ключ Push ещё не настроен. Интерфейс готов, но доставка при закрытом сайте пока не активируется.");
+        setTestMessage(tx("The server push key is not set up yet, so alerts cannot arrive while the site is closed.", "La clave de notificaciones del servidor aún no está configurada, así que las alertas no llegarán con el sitio cerrado.", "Серверный ключ Push ещё не настроен. Интерфейс готов, но доставка при закрытом сайте пока не активируется."));
         return;
       }
       const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
@@ -121,10 +125,10 @@ export default function NotificationsPage() {
       if (!save.ok) throw new Error("subscription_save_failed");
       setPushConfigured(true);
       setPushActive(true);
-      setTestMessage("Push включён. Уведомления смогут приходить даже при закрытом сайте.");
+      setTestMessage(tx("Push is on. Alerts can arrive even when the site is closed.", "Notificaciones activadas. Las alertas pueden llegar aunque el sitio esté cerrado.", "Push включён. Уведомления смогут приходить даже при закрытом сайте."));
     } catch {
       setPushActive(false);
-      setTestMessage("Не удалось активировать Push на этом устройстве.");
+      setTestMessage(tx("Could not turn on push on this device.", "No se pudieron activar las notificaciones en este dispositivo.", "Не удалось активировать Push на этом устройстве."));
     } finally {
       setLoading(false);
     }
@@ -137,9 +141,9 @@ export default function NotificationsPage() {
       const res = await fetch("/api/push/test", { method: "POST" });
       const data = await res.json();
       if (!res.ok) {
-        setTestMessage(data.error ?? "Не удалось отправить тестовое уведомление.");
+        setTestMessage(tx("Could not send the test alert.", "No se pudo enviar la alerta de prueba.", "Не удалось отправить тестовое уведомление."));
       } else {
-        setTestMessage("Тестовый Push отправлен на подписанные устройства.");
+        setTestMessage(tx("Test push sent to the subscribed devices.", "Notificación de prueba enviada a los dispositivos suscritos.", "Тестовый Push отправлен на подписанные устройства."));
         const items = await fetchAlerts();
         if (items) deliverNew(items);
       }
@@ -151,16 +155,19 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <header>
-        <Link href="/now" className="mb-4 inline-flex text-xs font-semibold text-rr-accent">← Вернуться в центр действий</Link>
-        <h1 className="font-rr-display text-2xl text-rr-text">Уведомления</h1>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <Link href="/now" className="inline-flex text-xs font-semibold text-rr-accent">← {tx("Back to feed", "Volver al feed", "Вернуться в ленту")}</Link>
+          <LangSwitcher />
+        </div>
+        <h1 className="font-rr-display text-2xl text-rr-text">{tx("Notifications", "Notificaciones", "Уведомления")}</h1>
         <p className="text-sm text-rr-text-dim mt-1">
-          Настоящий Web Push для BUY NOW, APPLY NOW, неожиданных рестоков и контрольных напоминаний. Работает при закрытом сайте; на iPhone Alertyy нужно добавить на главный экран.
+          {tx("Push alerts for urgent buys, open raffles, unexpected restocks and launch reminders. They work with the site closed; on iPhone, add Alertyy to the Home Screen first.", "Alertas de compras urgentes, sorteos abiertos, restocks inesperados y recordatorios de lanzamientos. Funcionan con el sitio cerrado; en iPhone, primero agrega Alertyy a la pantalla de inicio.", "Push для срочных покупок, открытых заявок, неожиданных рестоков и напоминаний о старте. Работает при закрытом сайте; на iPhone Alertyy нужно добавить на главный экран.")}
         </p>
       </header>
 
       <div className="flex flex-wrap items-center gap-3 border border-rr-hair rounded-2xl bg-rr-surface p-4">
         {permission === "unsupported" && (
-          <span className="text-sm text-rr-muted">Уведомления не поддерживаются в этом браузере.</span>
+          <span className="text-sm text-rr-muted">{tx("This browser does not support notifications.", "Este navegador no admite notificaciones.", "Уведомления не поддерживаются в этом браузере.")}</span>
         )}
         {permission !== "unsupported" && (!pushActive || permission !== "granted") && (
           <button
@@ -168,18 +175,18 @@ export default function NotificationsPage() {
             disabled={loading}
             className="rounded-lg border border-rr-hair bg-rr-surface px-3.5 py-2 text-sm text-rr-text hover:bg-rr-surface-hi"
           >
-            {loading ? "Подключение..." : permission === "denied" ? "Заблокировано (проверьте настройки браузера)" : "Включить Push"}
+            {loading ? tx("Connecting…", "Conectando…", "Подключение...") : permission === "denied" ? tx("Blocked (check your browser settings)", "Bloqueado (revisa los ajustes del navegador)", "Заблокировано (проверьте настройки браузера)") : tx("Turn on push", "Activar notificaciones", "Включить Push")}
           </button>
         )}
         {permission === "granted" && pushActive && (
-          <span className="text-sm text-rr-ok self-center">Push активен на этом устройстве</span>
+          <span className="text-sm text-rr-ok self-center">{tx("Push is on for this device", "Notificaciones activas en este dispositivo", "Push активен на этом устройстве")}</span>
         )}
         <button
           onClick={sendTest}
           disabled={loading || !pushActive || pushConfigured === false}
           className="rounded-lg border border-rr-hair bg-rr-surface px-3.5 py-2 text-sm text-rr-text hover:bg-rr-surface-hi disabled:opacity-50"
         >
-          {loading ? "Отправка..." : "Отправить тестовое уведомление"}
+          {loading ? tx("Sending…", "Enviando…", "Отправка...") : tx("Send a test alert", "Enviar una alerta de prueba", "Отправить тестовое уведомление")}
         </button>
       </div>
 
@@ -188,22 +195,22 @@ export default function NotificationsPage() {
       )}
 
       <div>
-        <h2 className="text-base font-medium text-rr-text mb-3">История</h2>
+        <h2 className="text-base font-medium text-rr-text mb-3">{tx("History", "Historial", "История")}</h2>
         {alerts.length === 0 ? (
           <div className="rounded-2xl border border-rr-hair bg-rr-surface px-6 py-10 text-center">
-            <div className="font-rr-display text-[15px] text-rr-text">Пока нет уведомлений</div>
+            <div className="font-rr-display text-[15px] text-rr-text">{tx("No notifications yet", "Aún no hay notificaciones", "Пока нет уведомлений")}</div>
             <div className="mt-1 text-[12.5px] text-rr-text-dim">
-              Здесь появится история, как только сработает первый сигнал.
+              {tx("Your history will appear here after the first signal fires.", "Tu historial aparecerá aquí cuando salte la primera señal.", "Здесь появится история, как только сработает первый сигнал.")}
             </div>
           </div>
         ) : (
           <ul className="flex flex-col gap-3 list-none p-0">
             {alerts.map((a) => (
               <li key={a.id} className="rounded-2xl border border-rr-hair bg-rr-surface p-4">
-                <div className="text-sm font-medium text-rr-text">{a.title}</div>
-                <div className="text-sm text-rr-text-dim mt-1 whitespace-pre-line">{a.body}</div>
+                <div className="text-sm font-medium text-rr-text">{alertTitle(a.title, lang)}</div>
+                <div className="text-sm text-rr-text-dim mt-1 whitespace-pre-line">{alertBody(a.body, lang)}</div>
                 <div className="text-xs text-rr-muted mt-2">
-                  {a.sentAt ? "Доставлено" : "Ожидает доставки"} · канал: {a.channel}
+                  {a.sentAt ? tx("Delivered", "Entregada", "Доставлено") : tx("Waiting to be delivered", "Pendiente de entrega", "Ожидает доставки")} · {tx("channel", "canal", "канал")}: {a.channel}
                 </div>
               </li>
             ))}

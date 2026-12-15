@@ -3,6 +3,7 @@ import { derive } from "@/lib/radar/derive";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/session";
 import { EditorialHome } from "./EditorialHome";
+import { miamiDateKey } from "@/lib/radar/edition";
 import { computeTrends, type Trend } from "@/lib/radar/trends";
 import { computeDrops, type Drop } from "@/lib/radar/drops";
 
@@ -39,13 +40,7 @@ export default async function EditorialHomePage() {
   const withMedia = payload.signals.filter((s) => s.imageUrl && s.primaryUrl);
   const signals = withMedia.slice(0, 3).map(derive);
   const tickerSignals = payload.signals.slice(0, 10).map(derive);
-  const today = new Date().toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "America/New_York",
-  });
+  const today = miamiDateKey();
   return (
     <EditorialHome
       signals={signals}

@@ -49,8 +49,8 @@ export function SignalHero({
   const isLiveConfirmed = signal.status === "buy" && signal.ctaConfirmed;
   const rawCountdown = left === null ? "—" : countdownLabel(left);
   const countdown = rawCountdown === "LIVE" && !isLiveConfirmed ? t("countdown_started") : rawCountdown;
-  const why = lang === "en" ? signal.whyEn : signal.why;
-  const factors = lang === "en" ? signal.factorsEn : signal.factors;
+  const why = lang !== "ru" ? signal.whyEn : signal.why;
+  const factors = lang !== "ru" ? signal.factorsEn : signal.factors;
 
   return (
     <div
