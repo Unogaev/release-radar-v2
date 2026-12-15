@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { requireOwner } from "@/lib/session";
 import { redirect } from "next/navigation";
 import { classifyEvidenceLevel } from "@domain/evidence/ladder";
 import { AvailabilityEvidence } from "@domain/evidence/types";
@@ -33,7 +33,7 @@ function minor(formData: FormData, key: string): number {
 }
 
 export async function createSignal(formData: FormData) {
-  const userId = await requireUserId();
+  const userId = await requireOwner("/signals/new");
 
   // ---- 1. Product identity ----
   const brand = str(formData, "brand");

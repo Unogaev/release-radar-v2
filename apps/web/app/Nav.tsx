@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/lib/i18n";
+import { useIsOwner } from "@/lib/useIsOwner";
 import {
   LayoutDashboard,
   Radio,
@@ -29,6 +30,8 @@ const SECTIONS = [
 export function Nav() {
   const { t } = useLanguage();
   const pathname = usePathname();
+  const owner = useIsOwner();
+  const sections = SECTIONS.filter((s) => owner || s.href !== "/purchases");
   if (pathname === "/login") return null;
 
   return (
@@ -39,7 +42,7 @@ export function Nav() {
             Alertyy
           </Link>
           <div className="space-y-0.5">
-            {SECTIONS.map((s) => {
+            {sections.map((s) => {
               const Icon = s.icon;
               const isActive = pathname === s.href;
               return (
@@ -71,7 +74,7 @@ export function Nav() {
       <nav className="md:hidden border-b border-rr-frame bg-rr-bg p-3 sticky top-0 z-20">
         <Link href="/" className="block font-rr-display font-extrabold text-lg tracking-tight text-rr-text mb-2 px-1">Alertyy</Link>
         <div className="flex gap-1 overflow-x-auto pb-1">
-          {SECTIONS.map((s) => {
+          {sections.map((s) => {
             const Icon = s.icon;
             const isActive = pathname === s.href;
             return (

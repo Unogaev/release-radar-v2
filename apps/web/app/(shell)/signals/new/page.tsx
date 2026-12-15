@@ -1,3 +1,4 @@
+import { requireOwner } from "@/lib/session";
 import { makeTx } from "@/lib/lang";
 import { getServerLang } from "@/lib/serverLang";
 import { createSignal } from "./actions";
@@ -57,7 +58,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export default function NewSignalPage() {
+export default async function NewSignalPage() {
+  await requireOwner("/signals/new");
   const tx = makeTx(getServerLang());
   return (
     <div className="max-w-2xl space-y-6">

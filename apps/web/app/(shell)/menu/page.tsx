@@ -1,5 +1,7 @@
 import { makeTx, pick } from "@/lib/lang";
 import { getServerLang } from "@/lib/serverLang";
+import { SignOutButton } from "@/components/SignOutButton";
+import { getOwnerId } from "@/lib/session";
 import Link from "next/link";
 
 const SECTIONS = [
@@ -40,7 +42,8 @@ const SECTIONS = [
   },
 ];
 
-export default function MenuPage() {
+export default async function MenuPage() {
+  const owner = await getOwnerId();
   const lang = getServerLang();
   const tx = makeTx(lang);
   return (
@@ -64,6 +67,18 @@ export default function MenuPage() {
           </Link>
         ))}
       </nav>
+
+      <footer className="flex flex-wrap gap-x-6 gap-y-2 border-t border-rr-frame pt-4 text-sm text-rr-text-dim">
+        {owner ? (
+          <>
+            <Link href="/purchases" className="underline underline-offset-4 hover:text-rr-text">{tx("My purchases", "Mis compras", "Мои покупки")}</Link>
+            <Link href="/settings" className="underline underline-offset-4 hover:text-rr-text">{tx("Settings", "Ajustes", "Настройки")}</Link>
+            <SignOutButton />
+          </>
+        ) : (
+          <Link href="/login" className="underline underline-offset-4 hover:text-rr-text">{tx("Owner sign-in", "Acceso del propietario", "Вход для владельца")}</Link>
+        )}
+      </footer>
     </div>
   );
 }

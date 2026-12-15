@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { requireOwner } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { EvidenceLevel } from "@domain/evidence/types";
 
@@ -9,7 +9,7 @@ import { EvidenceLevel } from "@domain/evidence/types";
 // пользователя или подтверждённого order event." This is the only code
 // path in the app that creates a Purchase row.
 export async function confirmPurchase(productVariantId: string, decisionId: string, formData: FormData) {
-  const userId = await requireUserId();
+  const userId = await requireOwner(`/signals/${decisionId}`);
   const actualCostMinor = Math.round(parseFloat(String(formData.get("actualCost") ?? "0")) * 100);
 
   let manualSource = await prisma.source.findFirst({ where: { name: "manual-entry" } });

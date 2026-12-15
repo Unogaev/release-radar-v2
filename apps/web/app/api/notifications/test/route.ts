@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getOwnerId } from "@/lib/session";
 
 export async function POST() {
+  if (!(await getOwnerId())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const owner = await prisma.user.findFirst({ orderBy: { createdAt: "asc" } });
   if (!owner) {
     return NextResponse.json(

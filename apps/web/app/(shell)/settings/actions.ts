@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { requireOwner } from "@/lib/session";
 import { redirect } from "next/navigation";
 
 function numOrNull(v: FormDataEntryValue | null): number | null {
@@ -21,7 +21,7 @@ function list(v: FormDataEntryValue | null): string[] {
  *  resale thresholds, allowedRetailers -> seller allow-list, zip -> future
  *  tax/shipping localization. */
 export async function saveSettings(formData: FormData) {
-  const userId = await requireUserId();
+  const userId = await requireOwner("/settings");
 
   const budgetDollars = numOrNull(formData.get("budget"));
   const minProfitDollars = numOrNull(formData.get("minProfit"));

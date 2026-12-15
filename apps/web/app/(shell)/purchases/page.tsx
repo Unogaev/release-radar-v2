@@ -1,12 +1,12 @@
 import { makeTx } from "@/lib/lang";
 import { getServerLang } from "@/lib/serverLang";
-import { requireUserId } from "@/lib/session";
+import { requireOwner } from "@/lib/session";
 import { getMyPurchases } from "@/lib/data";
 import { formatMoneyMinor } from "@/lib/format";
 import { EmptyState } from "@/components/EmptyState";
 
 export default async function PurchasesPage() {
-  const userId = await requireUserId();
+  const userId = await requireOwner("/purchases");
   const lang = getServerLang();
   const tx = makeTx(lang);
   const purchases = await getMyPurchases(userId);

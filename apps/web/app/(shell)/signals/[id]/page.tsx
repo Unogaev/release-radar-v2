@@ -1,7 +1,7 @@
 import { localizeEngineText } from "@/lib/engineText";
 import { makeTx, pick, type Lang, type Localized } from "@/lib/lang";
 import { getServerLang } from "@/lib/serverLang";
-import { requireUserId } from "@/lib/session";
+import { getOwnerId, requireUserId } from "@/lib/session";
 import { getDecisionDetail } from "@/lib/data";
 import { formatMoneyMinor, formatDateEt } from "@/lib/format";
 import { notFound } from "next/navigation";
@@ -117,6 +117,7 @@ function retailerNoteFor(store: string | null, lang: Lang): string {
 
 export default async function SignalDetailPage({ params }: { params: { id: string } }) {
   await requireUserId();
+  const owner = await getOwnerId();
   const lang = getServerLang();
   const tx = makeTx(lang);
   const decision = await getDecisionDetail(params.id);
@@ -321,7 +322,7 @@ export default async function SignalDetailPage({ params }: { params: { id: strin
         {tx("Find a runner", "Encontrar un runner", "Найти runner'а")}
       </Link>
 
-      {decision.status === "BUY_NOW" && (
+      {owner && decision.status === "BUY_NOW" && (
         <form action={confirmPurchase.bind(null, pv.id, decision.id)} className="rounded-[16px] border border-[#e5e7eb] bg-white p-4">
           <label className="mb-1 block text-[12px] text-[#6b7280]">{tx("Actual cost ($)", "Costo real ($)", "Фактическая стоимость ($)")}</label>
           <input name="actualCost" type="number" step="0.01" required className="mb-3 w-full rounded-[12px] border border-[#e5e7eb] px-3 py-2 text-[14px]" />

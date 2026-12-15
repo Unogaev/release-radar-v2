@@ -1,23 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { getOwnerId } from "@/lib/session";
+import { publicRequest } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
 
-// GET /api/requests — list open client requests (newest first)
+// GET /api/requests — visitors: open requests without contacts.
+// Owner: every request with contacts.
 export async function GET() {
-  await requireUserId();
+  const owner = await getOwnerId();
   const requests = await prisma.clientRequest.findMany({
-    where: { status: "open" },
+    where: owner ? {} : { status: "open" },
     orderBy: { createdAt: "desc" },
     include: { tasks: { select: { id: true, status: true } } },
   });
-  return NextResponse.json({ requests });
+  return NextResponse.json({ requests: owner ? requests : requests.map(publicRequest) });
 }
 
 // POST /api/requests — create a client request
 export async function POST(req: Request) {
-  await requireUserId();
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const str = (v: unknown, max: number): string | null => {
     if (v === null || v === undefined) return null;
@@ -44,5 +45,5 @@ export async function POST(req: Request) {
       productVariantId: str(body.productVariantId, 100),
     },
   });
-  return NextResponse.json({ request }, { status: 201 });
+  return NextResponse.json({ request: { id: request.id } }, { status: 201 });
 }

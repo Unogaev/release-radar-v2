@@ -9,11 +9,11 @@ import { regionLabel } from "@/lib/regions";
 type Task = {
   id: string;
   status: string;
-  runnerName: string | null;
-  runnerContact: string | null;
-  agreedFeeUsd: number | null;
-  receiptUrl: string | null;
-  receiptAmountUsd: number | null;
+  runnerName?: string | null;
+  runnerContact?: string | null;
+  agreedFeeUsd?: number | null;
+  receiptUrl?: string | null;
+  receiptAmountUsd?: number | null;
 };
 
 type ClientRequest = {
@@ -28,8 +28,8 @@ type ClientRequest = {
   zip: string | null;
   deadlineAt: string | null;
   notes: string | null;
-  clientName: string | null;
-  clientContact: string | null;
+  clientName?: string | null;
+  clientContact?: string | null;
   status: string;
   createdAt: string;
   tasks: Task[];
@@ -65,6 +65,10 @@ const labelCls = "text-xs uppercase tracking-wider text-rr-muted";
 
 export default function RequestDetailPage({ params }: { params: { id: string } }) {
   const { t, tx, lang } = useLanguage(); const router = useRouter();
+  const [owner, setOwner] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const [acceptError, setAcceptError] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [req, setReq] = useState<ClientRequest | null>(null);
   const [runnerName, setRunnerName] = useState("");
   const [runnerContact, setRunnerContact] = useState("");
@@ -77,17 +81,20 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
   const load = useCallback(async () => {
     const res = await fetch(`/api/requests/${params.id}`);
     const data = await res.json();
+    setOwner(data.owner === true);
     setReq(data.request ?? null);
+    setMissing(!data.request);
   }, [params.id]);
 
   useEffect(() => {
-    load().catch(() => setReq(null));
+    load().catch(() => setMissing(true));
   }, [load]);
 
   async function accept() {
     setAccepting(true);
+    setAcceptError(false);
     try {
-      await fetch(`/api/requests/${params.id}/accept`, {
+      const res = await fetch(`/api/requests/${params.id}/accept`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -96,7 +103,11 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
           agreedFeeUsd: agreedFeeUsd ? Number(agreedFeeUsd) : null,
         }),
       });
+      if (res.ok) setAccepted(true);
+      else setAcceptError(true);
       await load();
+    } catch {
+      setAcceptError(true);
     } finally {
       setAccepting(false);
     }
@@ -123,14 +134,21 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
     }
   }
 
-  async function deleteRequest() {     if (!req) return;     if (!confirmingDelete) {       setConfirmingDelete(true);       return;     }     setDeleting(true);     try {       const res = await fetch(`/api/requests/${req.id}`, { method: "DELETE" });       if (res.ok) router.push("/earn");     } finally {       setDeleting(false);     }   } if (!req) return <div className="text-sm text-rr-muted">…</div>;
+  async function deleteRequest() {     if (!req) return;     if (!confirmingDelete) {       setConfirmingDelete(true);       return;     }     setDeleting(true);     try {       const res = await fetch(`/api/requests/${req.id}`, { method: "DELETE" });       if (res.ok) router.push("/earn");     } finally {       setDeleting(false);     }   } if (!req) {
+    return (
+      <div className="space-y-4 text-sm text-rr-muted">
+        <div>{missing ? tx("Request not found.", "Pedido no encontrado.", "Заявка не найдена.") : "…"}</div>
+        {missing && <Link href="/earn" className="text-rr-accent">{t("req_back")}</Link>}
+      </div>
+    );
+  }
 
   const activeTask = req.tasks.find((x) => ["accepted", "sourcing", "purchased"].includes(x.status));
   const next = activeTask ? NEXT_STATUS[activeTask.status] : null;
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <Link href="/earn" className="text-sm text-rr-accent">{t("req_back")}</Link><button onClick={deleteRequest} disabled={deleting} className={`text-xs disabled:opacity-50 mt-2 ${confirmingDelete ? "text-red-400 font-semibold" : "text-red-400/80 hover:text-red-400"}`}>{deleting ? "…" : confirmingDelete ? tx("Click again to confirm delete", "Haz clic otra vez para confirmar", "Нажмите ещё раз, чтобы удалить") : tx("Delete request", "Eliminar pedido", "Удалить запрос")}</button>
+      <Link href="/earn" className="text-sm text-rr-accent">{t("req_back")}</Link>{owner && <button onClick={deleteRequest} disabled={deleting} className={`text-xs disabled:opacity-50 mt-2 ${confirmingDelete ? "text-red-400 font-semibold" : "text-red-400/80 hover:text-red-400"}`}>{deleting ? "…" : confirmingDelete ? tx("Click again to confirm delete", "Haz clic otra vez para confirmar", "Нажмите ещё раз, чтобы удалить") : tx("Delete request", "Eliminar pedido", "Удалить запрос")}</button>}
 
       <header>
         <h1 className="font-display text-2xl text-rr-text">{req.title}</h1>
@@ -154,9 +172,16 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
           <div className="text-rr-text-dim">{t("earn_deadline")}: {new Date(req.deadlineAt).toLocaleDateString(localeOf(lang))}</div>
         )}
         {req.notes && <div className="text-rr-text-dim whitespace-pre-wrap">{req.notes}</div>}
+        {req.clientName && <div className="text-rr-text-dim">{tx("Client", "Cliente", "Покупатель")}: {req.clientName}</div>}
         {req.clientContact && <div className="text-rr-text-dim">{t("req_f_contact")}: {req.clientContact}</div>}
         <div className="text-xs text-rr-muted">{t("req_created")}: {new Date(req.createdAt).toLocaleString(localeOf(lang))}</div>
       </div>
+
+      {accepted && !owner && (
+        <p role="status" className="rounded-2xl border border-rr-frame bg-rr-surface p-5 text-sm text-rr-text">
+          {tx("You've got the job. Alertyy will contact you with the details.", "El encargo es tuyo. Alertyy te contactará con los detalles.", "Задание за вами. Alertyy свяжется с вами и сообщит детали.")}
+        </p>
+      )}
 
       {req.status === "open" && (
         <section className="border border-rr-frame rounded-2xl bg-rr-surface p-6 space-y-4">
@@ -166,14 +191,20 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
             <input value={runnerName} onChange={(e) => setRunnerName(e.target.value)} className={`${inputCls} mt-1.5`} />
           </div>
           <div>
-            <label className={labelCls}>{t("req_runner_contact")}</label>
+            <label className={labelCls}>{t("req_runner_contact")} *</label>
             <input value={runnerContact} onChange={(e) => setRunnerContact(e.target.value)} className={`${inputCls} mt-1.5`} />
           </div>
           <div>
             <label className={labelCls}>{t("req_runner_fee")}</label>
             <input type="number" min="0" value={agreedFeeUsd} onChange={(e) => setAgreedFeeUsd(e.target.value)} className={`${inputCls} mt-1.5`} />
           </div>
-          <button onClick={accept} disabled={accepting} className="w-full bg-rr-accent text-white font-medium rounded-xl px-4 py-2.5 text-sm disabled:opacity-50">
+          <p className="text-xs text-rr-muted">{tx("Only Alertyy sees your name and contact.", "Solo Alertyy ve tu nombre y contacto.", "Ваше имя и контакт видит только Alertyy.")}</p>
+          {acceptError && (
+            <p role="alert" className="text-sm text-red-600">
+              {tx("Could not accept this job. It may already be taken.", "No se pudo aceptar el encargo. Es posible que ya esté tomado.", "Не удалось принять задание. Возможно, его уже взяли.")}
+            </p>
+          )}
+          <button onClick={accept} disabled={accepting || !runnerContact.trim()} className="w-full bg-rr-accent text-white font-medium rounded-xl px-4 py-2.5 text-sm disabled:opacity-50">
             {accepting ? t("req_accepting") : t("req_accept_btn")}
           </button>
         </section>
@@ -185,7 +216,7 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
           {req.tasks.map((task, idx) => (
             <div key={task.id} className="border border-rr-frame rounded-2xl bg-rr-surface p-5 space-y-2 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-rr-text font-medium">{task.runnerName ?? "—"}</span>
+                <span className="text-rr-text font-medium">{owner ? [task.runnerName, task.runnerContact].filter(Boolean).join(" · ") || "—" : t("req_task")}</span>
                 <span className="text-xs text-rr-text-dim">{t(TASK_STATUS_KEY[task.status] ?? "ts_offered")}</span>
               </div>
               {task.agreedFeeUsd != null && (
@@ -200,7 +231,7 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
                 <div className="text-rr-text-dim">{t("req_receipt_amount")}: ${task.receiptAmountUsd}</div>
               )}
 
-              {task.id === activeTask?.id && (
+              {owner && task.id === activeTask?.id && (
                 <div className="pt-2 space-y-3">
                   {next && (
                     <button onClick={() => patchTask(task.id, { status: next.to })} className="w-full border border-rr-frame rounded-xl px-4 py-2 text-sm text-rr-text hover:border-rr-accent/40">
@@ -212,7 +243,7 @@ export default function RequestDetailPage({ params }: { params: { id: string } }
                   </button>
                 </div>
               )}
-              {idx === 0 && task.status !== "cancelled" && task.status !== "failed" && (
+              {owner && idx === 0 && task.status !== "cancelled" && task.status !== "failed" && (
                 <div className="border-t border-rr-frame pt-3 space-y-2">
                   <div className={labelCls}>{t("req_proof_title")}</div>
                   <input value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder={t("req_receipt_url")} className={inputCls} />

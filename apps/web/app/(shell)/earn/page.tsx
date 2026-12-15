@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useLanguage } from "@/lib/i18n";
+import { useLanguage, type DictKey } from "@/lib/i18n";
 import { REGIONS, regionLabel } from "@/lib/regions";
 import { localeOf } from "@/lib/lang";
 import { Briefcase } from "lucide-react";
@@ -17,6 +17,7 @@ type ClientRequest = {
   region: string | null;
   deadlineAt: string | null;
   createdAt: string;
+  status: string;
   tasks: Task[];
 };
 
@@ -93,6 +94,7 @@ export default function EarnPage() {
               className="block border border-rr-frame rounded-2xl bg-rr-surface p-5 hover:border-rr-accent/40 transition-colors"
             >
               <div className="font-medium text-rr-text leading-snug">{r.title}</div>
+              {r.status !== "open" && <div className="mt-1 text-xs font-semibold text-rr-text-dim">{t(`st_${r.status}` as DictKey)}</div>}
               {(r.brand || r.model) && (
                 <div className="text-xs text-rr-muted mt-1">{[r.brand, r.model].filter(Boolean).join(" · ")}</div>
               )}

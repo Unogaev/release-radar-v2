@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LangSwitcher } from "@/components/LangSwitcher";
 import { useLanguage } from "@/lib/i18n";
+import { useIsOwner } from "@/lib/useIsOwner";
 import { alertBody, alertTitle } from "@/lib/labels";
 
 interface AlertItem {
@@ -24,6 +25,7 @@ function vapidKeyToBuffer(value: string): ArrayBuffer {
 
 export default function NotificationsPage() {
   const { lang, tx } = useLanguage();
+  const owner = useIsOwner();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [loading, setLoading] = useState(false);
@@ -181,13 +183,13 @@ export default function NotificationsPage() {
         {permission === "granted" && pushActive && (
           <span className="text-sm text-rr-ok self-center">{tx("Push is on for this device", "Notificaciones activas en este dispositivo", "Push активен на этом устройстве")}</span>
         )}
-        <button
+        {owner && <button
           onClick={sendTest}
           disabled={loading || !pushActive || pushConfigured === false}
           className="rounded-lg border border-rr-hair bg-rr-surface px-3.5 py-2 text-sm text-rr-text hover:bg-rr-surface-hi disabled:opacity-50"
         >
           {loading ? tx("Sending…", "Enviando…", "Отправка...") : tx("Send a test alert", "Enviar una alerta de prueba", "Отправить тестовое уведомление")}
-        </button>
+        </button>}
       </div>
 
       {testMessage && (

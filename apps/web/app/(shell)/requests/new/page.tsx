@@ -10,7 +10,7 @@ const inputCls =
 const labelCls = "text-xs uppercase tracking-wider text-rr-muted";
 
 function NewRequestForm() {
-  const { t, lang } = useLanguage();
+  const { t, tx, lang } = useLanguage();
   const router = useRouter();
   const sp = useSearchParams();
 
@@ -141,6 +141,7 @@ function NewRequestForm() {
           <div>
             <label className={labelCls}>{t("req_f_contact")}</label>
             <input value={clientContact} onChange={(e) => setClientContact(e.target.value)} className={`${inputCls} mt-1.5`} />
+            <p className="mt-1.5 text-xs text-rr-muted">{tx("Only Alertyy sees this.", "Solo lo ve Alertyy.", "Видит только Alertyy.")}</p>
           </div>
         </div>
 

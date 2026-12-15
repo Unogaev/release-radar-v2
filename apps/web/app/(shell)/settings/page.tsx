@@ -1,7 +1,7 @@
 import { makeTx } from "@/lib/lang";
 import { getServerLang } from "@/lib/serverLang";
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { requireOwner } from "@/lib/session";
 import { saveSettings } from "./actions";
 
 function field(cls: string) {
@@ -19,7 +19,7 @@ export default async function SettingsPage({
 }: {
   searchParams: { saved?: string };
 }) {
-  const userId = await requireUserId();
+  const userId = await requireOwner("/settings");
   const tx = makeTx(getServerLang());
   const prefs = await prisma.userPreferences.findUnique({ where: { userId } });
 

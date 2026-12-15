@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { getOwnerId } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +16,9 @@ const TRANSITIONS: Record<string, string[]> = {
 
 const ACTIVE = ["offered", "accepted", "sourcing", "purchased"];
 
-// PATCH /api/tasks/[id] — advance task status, attach proof
+// PATCH /api/tasks/[id] — owner only: advance task status, attach proof
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  await requireUserId();
+  if (!(await getOwnerId())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const task = await prisma.runnerTask.findUnique({ where: { id: params.id } });
   if (!task) return NextResponse.json({ error: "not found" }, { status: 404 });

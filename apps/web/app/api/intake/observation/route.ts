@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireUserId } from "@/lib/session";
+import { getOwnerId } from "@/lib/session";
 import { AvailabilityEvidence, EvidenceLevel } from "@domain/evidence/types";
 import { buildDecision } from "../../../../collectors/decisionContext";
 import {
@@ -32,12 +32,7 @@ export async function POST(req: NextRequest) {
   try {
     // Owner session first; fall back to the owner's automation secret
     // (machine-to-machine, e.g. verified browser observations).
-    let userId: string | null = null;
-    try {
-      userId = await requireUserId();
-    } catch {
-      userId = null;
-    }
+    const userId = await getOwnerId();
     if (!userId) {
       const cronSecret = process.env.CRON_SECRET;
       const authHeader = req.headers.get("authorization");
