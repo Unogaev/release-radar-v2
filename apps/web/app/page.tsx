@@ -26,7 +26,7 @@ export default async function EditorialHomePage() {
   // Trends must never take the home page down: on any error, show none.
   let trends: Trend[] = [];
   try {
-    trends = (await computeTrends(prisma as any, { days: 7, minSources: 2, limit: 8 })).trends;
+    trends = (await computeTrends(prisma as any, { days: 7, minSources: 2, limit: 8, families: ["kicks", "watches", "luxury", "collect", "fragrance"] })).trends;
   } catch (error) {
     console.error("trends failed", error);
   }

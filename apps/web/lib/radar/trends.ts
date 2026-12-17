@@ -78,6 +78,14 @@ const UMBRELLAS = new Set([
   "geneva watch days", "watches & wonders", "watches and wonders", "only watch",
 ]);
 
+// Words that only name a brand or a model line, never a specific release.
+const GENERIC_LINE = new Set([
+  "nike", "air", "force", "max", "jordan", "dunk", "low", "high", "mid", "sb", "og", "retro", "adidas", "yeezy",
+  "new", "balance", "asics", "gel", "puma", "reebok", "vans", "converse", "chuck", "taylor", "one", "pro", "plus",
+  "rolex", "omega", "seiko", "tudor", "cartier", "patek", "philippe", "audemars", "piguet", "submariner", "daytona",
+  "speedmaster", "royal", "oak", "nautilus", "lego", "technic", "icons", "pokemon", "labubu",
+]);
+
 // Families connoisseurs care about most get a ranking boost; general tech
 // and car news must clear a higher bar.
 const BOOST: Record<string, number> = { kicks: 12, watches: 12, luxury: 12, collect: 10, fragrance: 10 };
@@ -204,11 +212,12 @@ type Row = {
 
 export async function computeTrends(
   prisma: PrismaClient,
-  opts: { days?: number; minSources?: number; limit?: number } = {},
+  opts: { days?: number; minSources?: number; limit?: number; families?: string[] } = {},
 ): Promise<{ windowDays: number; headlines: number; publishers: number; trends: Trend[] }> {
   const days = opts.days ?? 7;
   const minSources = opts.minSources ?? 2;
   const limit = opts.limit ?? 20;
+  const onlyFamilies = opts.families ? new Set(opts.families) : null;
   const since = new Date(Date.now() - days * 24 * 3600 * 1000);
 
   const signals = await prisma.signal.findMany({
@@ -231,6 +240,7 @@ export async function computeTrends(
   for (const s of signals) {
     // Deal feeds measure discounts, not expert interest.
     if (s.source.category === "clearance") continue;
+    if (onlyFamilies && !onlyFamilies.has(familyOf(s.source.category))) continue;
     const title = clean(s.rawText ?? "");
     if (title.length < 8) continue;
     const dedupe = `${s.source.id}::${title.toLowerCase()}`;
@@ -291,6 +301,10 @@ export async function computeTrends(
     // specific topics.
     const words = label.split(" ");
     if (UMBRELLAS.has(label)) continue;
+    // A bare model line ("nike air force 1", "air max") names no specific release.
+    if (words.every((w) => GENERIC_LINE.has(w) || /^\d+$/.test(w))) continue;
+    // Version slugs like "tvos 27 3", "gpt 6 3 astra" are software, not goods.
+    if (/\b\d+ \d+\b/.test(label) && !/\d{3,}/.test(label)) continue;
     // Software and AI news is not something a buyer can buy.
     if (/\b(ai|app|apps|software|ios|android|chatgpt|gemini|copilot|update)\b/.test(label) || label === "nano banana" || label.startsWith("nano banana")) continue;
     if (words.length <= 2 && members.length >= pubs.size + 2) continue;
@@ -313,7 +327,8 @@ export async function computeTrends(
       sourceCount: pubs.size,
       mentionCount: members.length,
       latestAt: latest.observedAt.toISOString(),
-      imageUrl: members.find((m) => m.imageUrl)?.imageUrl ?? null,
+      // The picture must belong to the headline shown first, not to any member.
+      imageUrl: Array.from(pubs.values()).sort((a, b) => b.observedAt.getTime() - a.observedAt.getTime())[0]?.imageUrl ?? null,
       mentions: Array.from(pubs.values())
         .sort((a, b) => b.observedAt.getTime() - a.observedAt.getTime())
         .map((m) => ({

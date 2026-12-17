@@ -127,7 +127,7 @@ async function writeNotes(trends: Trend[]): Promise<{ intro: Edition["intro"]; n
 }
 
 async function buildEdition(dateKey: string): Promise<Edition> {
-  const { trends } = await computeTrends(prisma as any, { days: 7, minSources: 2, limit: MAX_NOTES });
+  const { trends } = await computeTrends(prisma as any, { days: 7, minSources: 2, limit: MAX_NOTES, families: ["kicks", "watches", "luxury", "collect", "fragrance"] });
   const written = await writeNotes(trends);
   const notes = trends.map((t) => {
     const base = fallbackNote(t);

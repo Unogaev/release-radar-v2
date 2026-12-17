@@ -134,7 +134,7 @@ function DropsSection({ upcoming, expected }: { upcoming: Drop[]; expected: Drop
               <li key={d.key} className="py-2.5 border-b border-[#e5e7eb] flex items-baseline justify-between gap-4">
                 <span className="text-[15px] text-[#1a1a1a] truncate" title={d.sources[0]?.title}>{d.label}</span>
                 <span className="font-rr-mono text-[10px] uppercase tracking-[0.16em] text-[#6b7280] whitespace-nowrap">
-                  {periodLabel(d.period!, lang)} · {tx(`${d.hype} outl.`, `${d.hype} medio${d.hype > 1 ? "s" : ""}`, `пишут ${d.hype}`)}
+                  {periodLabel(d.period!, lang)} · {tx(`${d.hype} outlet${d.hype > 1 ? "s" : ""}`, `${d.hype} medio${d.hype > 1 ? "s" : ""}`, `пишут ${d.hype}`)}
                 </span>
               </li>
             ))}
@@ -159,9 +159,9 @@ function BuyersSection() {
       </div>
       <p className="text-sm text-[#6b7280] mb-4 max-w-2xl">
         {tx(
-          "Public accounts that show what the market buys and for how much. Each one is checked against a published source.",
-          "Cuentas públicas que muestran qué compra el mercado y a qué precio. Cada una se verificó con una fuente publicada.",
-          "Публичные аккаунты, по которым видно, что рынок берёт и почём. Каждый аккаунт сверен с публикацией о нём."
+          "Public accounts that show what the market buys and for how much. Each is named in a published article — the source link is next to it.",
+          "Cuentas públicas que muestran qué compra el mercado y a qué precio. Cada una aparece en un artículo publicado; el enlace está al lado.",
+          "Публичные аккаунты, по которым видно, что рынок берёт и почём. Каждый упомянут в опубликованной статье — ссылка рядом."
         )}
       </p>
       <div className="border-t-2 border-[#1a1a1a] grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10">
@@ -291,26 +291,16 @@ export function EditorialHome({
     router.push(q.trim() ? `/now/add?q=${encodeURIComponent(q.trim())}` : "/now/add");
   };
 
-  const runnerUrl = (s: DerivedSignal) => {
-    const params = new URLSearchParams();
-    if (s.brand && s.brand !== "—") params.set("brand", s.brand);
-    if (s.model && s.model !== "—") params.set("model", s.model);
-    const sku =
-      s.sku && s.sku !== "—" ? s.sku : s.reference && s.reference !== "—" ? s.reference : "";
-    if (sku) params.set("sku", sku);
-    if (s.retail != null) params.set("price", String(s.retail));
-    if (s.primaryUrl) params.set("url", s.primaryUrl);
-    return `/requests/new?${params.toString()}`;
-  };
-
-  const dedupeName = (s: DerivedSignal) => { const brand = s.brand && s.brand !== "—" ? s.brand : ""; const model = s.model && s.model !== "—" ? s.model : ""; if (brand && model.toLowerCase().startsWith(brand.toLowerCase())) return model; return [brand, model].filter(Boolean).join(" "); };
-  const tickerItems = tickerSignals
-    .map((s) => {
-      
-      const price = s.retail != null ? ` · $${s.retail}` : "";
-      return `${dedupeName(s)}${price}`.trim();
-    })
-    .filter(Boolean);
+  // Ticker = the next drops, not boutique catalog items.
+  const tickerItems = drops.upcoming.map((d) => {
+    const [y, m, dd] = d.date!.split("-").map(Number);
+    const day = new Date(Date.UTC(y, m - 1, dd, 12)).toLocaleDateString(localeOf(lang), {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+    return `${day} · ${d.label}`;
+  });
 
   return (
     <div className={`${PAPER} min-h-screen`}>
@@ -484,70 +474,6 @@ export function EditorialHome({
 
       {/* WHO BUYERS WATCH */}
       <BuyersSection />
-
-      {/* WHAT IS MOVING NOW */}
-      <section className="max-w-7xl mx-auto px-5 md:px-8 py-12 md:py-16">
-        <div className="flex items-end justify-between gap-4 mb-2">
-          <h2 className="font-rr-editorial text-3xl md:text-[40px] font-semibold">
-            {t("ed_moving_title")}
-          </h2>
-          <div className="hidden md:block font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280] pb-2">
-            {t("ed_moving_kicker")}
-          </div>
-        </div>
-        <div className="border-t-2 border-[#1a1a1a]">
-          {signals.length === 0 ? (
-            <p className="py-10 text-sm text-[#6b7280]">{t("ed_moving_empty")}</p>
-          ) : (
-            signals.map((s, i) => {
-              const name = dedupeName(s);
-              return (
-                <article key={s.id} className="grid grid-cols-[auto_1fr] md:grid-cols-[56px_120px_1fr_auto] gap-4 md:gap-6 py-6 border-b border-[#e5e7eb] items-start">
-                  <div className="font-rr-mono text-[11px] text-[#9ca3af] pt-1">
-                    {String(i + 1).padStart(3, "0")}
-                  </div>
-                  {s.imageUrl && (
-                    <Link href={`/signals/${s.id}`} className="hidden md:block w-[120px] h-[120px] overflow-hidden bg-[#f8f9fa]">
-                      <img src={s.imageUrl} alt={name} className="w-full h-full object-cover" loading="lazy" />
-                    </Link>
-                  )}
-                  <div className="min-w-0">
-                    <div className="font-rr-mono text-[10px] uppercase tracking-[0.2em] text-[#6b7280]">
-                      {categoryLabel((s.categories?.[0] ?? s.kindLabel ?? "").toString(), lang).replace(/_/g, " ")}
-                    </div>
-                    <h3 className="font-rr-editorial text-2xl md:text-[28px] font-semibold leading-tight mt-1.5">
-                      <Link href={`/signals/${s.id}`} className="hover:underline">
-                        {name || s.kindLabel}
-                      </Link>
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mt-2 text-[13px] text-[#6b7280]">
-                      {s.retail != null && <span className="font-medium text-[#1a1a1a]">${s.retail}</span>}
-                      <span className="font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#1a1a1a] text-[#6b7280] px-2 py-0.5">
-                        {statusLabel(String(s.status), lang)}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-3 mt-3">
-                      <Link
-                        href={`/signals/${s.id}`}
-                        className="font-rr-mono text-[10px] uppercase tracking-[0.18em] border border-[#1a1a1a] px-4 py-2 hover:bg-[#1a1a1a] hover:text-white transition-colors"
-                      >
-                        {t("ed_open")} →
-                      </Link>
-                      <Link
-                        href={runnerUrl(s)}
-                        className="font-rr-mono text-[10px] uppercase tracking-[0.18em] text-[#6b7280] px-1 py-2 hover:underline"
-                      >
-                        {t("req_new_title")}
-                      </Link>
-                    </div>
-                  </div>
-                  <div className="hidden md:block" />
-                </article>
-              );
-            })
-          )}
-        </div>
-      </section>
 
       {/* EARN */}
       <section className="border-t border-[#e5e7eb]">
