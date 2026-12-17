@@ -319,6 +319,8 @@ export async function computeTrends(
     for (const m of members) catCount.set(m.category, (catCount.get(m.category) ?? 0) + 1);
     const category = Array.from(catCount.entries()).sort((a, b) => b[1] - a[1])[0][0];
 
+    const byDate = Array.from(pubs.values()).sort((a, b) => b.observedAt.getTime() - a.observedAt.getTime());
+    const lead = byDate.find((r) => r.imageUrl) ?? byDate[0];
     trends.push({
       key: phrase,
       label: titleCasePhrase(label),
@@ -327,10 +329,11 @@ export async function computeTrends(
       sourceCount: pubs.size,
       mentionCount: members.length,
       latestAt: latest.observedAt.toISOString(),
-      // The picture must belong to the headline shown first, not to any member.
-      imageUrl: Array.from(pubs.values()).sort((a, b) => b.observedAt.getTime() - a.observedAt.getTime())[0]?.imageUrl ?? null,
+      // The picture must belong to the headline shown first: lead with the
+      // newest outlet that has an image, so image and headline always match.
+      imageUrl: lead?.imageUrl ?? null,
       mentions: Array.from(pubs.values())
-        .sort((a, b) => b.observedAt.getTime() - a.observedAt.getTime())
+        .sort((a, b) => (a === lead ? -1 : b === lead ? 1 : b.observedAt.getTime() - a.observedAt.getTime()))
         .map((m) => ({
           source: m.sourceName,
           sourceUrl: m.sourceUrl,
